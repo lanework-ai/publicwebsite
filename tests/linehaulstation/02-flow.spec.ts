@@ -337,6 +337,20 @@ test('admin: activity table and organization view show the work', async () => {
   await expect(admin.getByText('To contact').first()).toBeVisible()
 })
 
+test('admin: deleting an organization returns to the overview with a confirmation', async () => {
+  await admin.goto('/admin/linehaulstation')
+  await admin.getByRole('link', { name: B }).click()
+  await admin.getByLabel(`Type ${B} to confirm deletion`).fill('wrong name')
+  await admin.getByRole('button', { name: 'Delete organization' }).click()
+  await expect(admin.getByText(`Type the organization’s exact name (${B}) to delete it.`)).toBeVisible()
+  await admin.getByLabel(`Type ${B} to confirm deletion`).fill(B)
+  await admin.getByRole('button', { name: 'Delete organization' }).click()
+  await admin.waitForURL(/\/admin\/linehaulstation\?deleted=/)
+  await expect(admin.getByText(`Deleted ${B}, its people, notes and activity.`)).toBeVisible()
+  expect(await db(`SELECT 1 FROM linehaulstation.orgs WHERE name = $1`, [B])).toHaveLength(0)
+  expect(await db(`SELECT 1 FROM linehaulstation.users WHERE email = $1`, [people.b1.email])).toHaveLength(0)
+})
+
 test('digest: sends once for yesterday, then skips; sign-in alerts were sent', async ({ request }) => {
   // Move today's activity into yesterday (Chicago) so the digest has something to report.
   await db(`UPDATE linehaulstation.events SET at = at - interval '1 day'`)

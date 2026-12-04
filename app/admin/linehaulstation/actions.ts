@@ -2,6 +2,7 @@
 
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import { renderStationInvite, sendStationEmail } from '@/lib/labs-email'
 import { assertAdmin, issueInvite } from '@/lib/linehaulstation/admin'
@@ -99,5 +100,7 @@ export async function deleteOrg(_: ActionResult | null, form: FormData): Promise
   if (confirm !== org.name) return { ok: false, message: `Type the organization’s exact name (${org.name}) to delete it.` }
   await prisma.stationOrg.delete({ where: { id: orgId } })
   revalidatePath(PAGE)
-  return { ok: true, message: `Deleted ${org.name}, its people, notes and activity.` }
+  // This runs from the organization's own page, which no longer exists: go back to
+  // the overview (re-rendering in place would show "not found").
+  redirect(`${PAGE}?deleted=${encodeURIComponent(org.name)}`)
 }

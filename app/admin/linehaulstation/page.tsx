@@ -19,7 +19,9 @@ const P: React.CSSProperties = { fontSize: 14, color: 'var(--lw-muted)', margin:
  * Linehaul Station admin, behind the /admin Basic Auth (middleware.ts). Every
  * action re-checks it (lib/linehaulstation/admin.ts assertAdmin).
  */
-export default async function StationAdmin() {
+export default async function StationAdmin({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const q = await searchParams
+  const deleted = typeof q.deleted === 'string' ? q.deleted.slice(0, 120) : ''
   const [info, orgs, people] = await Promise.all([
     datasetInfo(),
     prisma.stationOrg.findMany({ orderBy: { name: 'asc' }, include: { _count: { select: { users: true } } } }),
@@ -39,6 +41,11 @@ export default async function StationAdmin() {
         </header>
 
         <div style={{ display: 'grid', gap: 16 }}>
+          {deleted ? (
+            <p role="status" style={{ ...PANEL, margin: 0, fontSize: 15 }}>
+              Deleted {deleted}, its people, notes and activity.
+            </p>
+          ) : null}
           <section style={PANEL}>
             <h2 style={H2}>1. Carrier data</h2>
             <p style={P}>
