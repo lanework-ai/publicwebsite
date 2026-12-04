@@ -84,6 +84,12 @@ function ensureInitialized() {
 }
 
 export default function PostHogProvider({ children }: { children: React.ReactNode }) {
+  // The Linehaul Station portal is never tracked by PostHog: it records usage in its
+  // own database table instead. Return BEFORE initialising rather than opting out the
+  // way /admin does: PostHog stores an opt-out for the whole lanework.ai origin, which
+  // would also stop tracking that browser on the public site.
+  const pathname = usePathname()
+  if (pathname?.startsWith('/linehaulstation')) return <>{children}</>
   ensureInitialized()
 
   return (

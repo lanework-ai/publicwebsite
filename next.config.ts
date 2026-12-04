@@ -23,6 +23,18 @@ const nextConfig: NextConfig = {
     removeConsole: process.env.NODE_ENV === 'production',
   },
 
+  // Linehaul Station portal: the shortlist page (lib/linehaulstation/shortlist.html)
+  // and its legal drafts (lib/linehaulstation/legal/*.md) are imported as strings,
+  // so they are bundled inside the server functions that serve them and never exist
+  // as public files. Builds use --webpack (package.json), so this rule always applies.
+  webpack(config) {
+    config.module.rules.push({
+      test: /[\\/]lib[\\/]linehaulstation[\\/].*\.(html|md)$/,
+      type: 'asset/source',
+    })
+    return config
+  },
+
   // "Proofs" (/products) and "Field work" (/case-studies) covered the same three
   // deployments, so they merged into /field-work. Keep the old paths resolving.
   async redirects() {
