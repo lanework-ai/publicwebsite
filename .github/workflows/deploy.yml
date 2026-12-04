@@ -11,10 +11,14 @@
 #   NETLIFY_SITE_ID    — the site's API ID (Site configuration → General)
 #
 # Each production deploy costs 15 Netlify credits, so production deploys are
-# BATCHED WEEKLY:
+# BATCHED WEEKLY, and ONLY WHEN SOMETHING CHANGED:
 #   - push to main      -> `netlify build` only (free CI check, nothing uploaded)
-#   - Wednesday 14:00 UTC (cron) -> build + deploy the current main
-#   - workflow_dispatch -> build + deploy main on demand (gh workflow run deploy.yml)
+#   - Wednesday 14:00 UTC (cron) -> deploy main, but only if it differs from the live
+#                          deploy (see .github/scripts/should-deploy.sh); otherwise
+#                          the run stops after a few seconds and costs nothing
+#   - workflow_dispatch -> the same check, on demand (gh workflow run deploy.yml);
+#                          add `-f force=true` to redeploy unchanged code, e.g. after
+#                          changing a Netlify env var or the build in this file
 #   - pull request      -> draft preview URL (free, not a production deploy)
 name: Deploy to Netlify
 
@@ -26,6 +30,11 @@ on:
     # Wednesdays at 14:00 UTC (~09:00 ET / 06:00 PT)
     - cron: '0 14 * * 3'
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Deploy even if nothing changed since the live deploy'
+        type: boolean
+        default: false
 
 # Never run two production deploys at once; a newer push waits for the older one.
 concurrency:
@@ -43,21 +52,34 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Production runs only: decide BEFORE installing anything, so a run with
+      # nothing to deploy stops in seconds. Push and PR runs skip this step, which
+      # leaves `deploy` empty, so every step below still runs for them.
+      - name: Decide whether to deploy
+        id: decide
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        run: bash .github/scripts/should-deploy.sh
+        env:
+          FORCE: ${{ inputs.force == true }}
+
       - uses: actions/setup-node@v5
+        if: steps.decide.outputs.deploy != 'false'
         with:
           node-version: 22
           cache: npm
 
       - run: npm ci
+        if: steps.decide.outputs.deploy != 'false'
 
       - run: npm install -g netlify-cli
+        if: steps.decide.outputs.deploy != 'false'
 
       - name: Build check
         if: github.event_name == 'push'
         run: netlify build --context production
 
       - name: Deploy to production
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: steps.decide.outputs.deploy == 'true'
         run: 'netlify deploy --build --prod --message "$GITHUB_SHA"'
 
       - name: Deploy preview
