@@ -22,7 +22,8 @@ test('signed-out APIs return 401 and never data', async ({ request }) => {
     expect(r.status(), path).toBe(401)
     expect(await r.text(), path).not.toContain('"dot"')
   }
-  const w = await request.put('/linehaulstation/api/status', { data: { dot: '4253708', status: 'contacted' }, headers: { Origin: 'http://localhost:3100' } })
+  const origin = new URL(process.env.BASE_URL || 'http://localhost:3100').origin
+  const w = await request.put('/linehaulstation/api/status', { data: { dot: '4253708', status: 'contacted' }, headers: { Origin: origin } })
   expect(w.status()).toBe(401)
 })
 
