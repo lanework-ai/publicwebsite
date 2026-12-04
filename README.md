@@ -102,9 +102,10 @@ request; the broadcast query filters on it, so it must stay consistent.
 
 ## Deploying
 
-Netlify builds from `main` via its native Git integration, so **every push publishes
-and spends build credits**. Work locally and batch pushes to the weekly deploy day
-rather than pushing per change.
+Deploys run from GitHub Actions (`.github/workflows/deploy.yml`), not Netlify's Git
+integration. Pushes to `main` only run a free build check; production deploys go out
+on Wednesdays at 14:00 UTC, and only when something that ships has changed since the
+live deploy. See `CLAUDE.md` for the full rules, including manual and forced deploys.
 
 Secrets live in the Netlify site environment, not in `netlify.toml` and not in GitHub
 secrets. `netlify.toml` carries only the non-secret `NEXT_PUBLIC_*` build config.

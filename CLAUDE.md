@@ -8,13 +8,28 @@ workflow builds on GitHub's runners and only *uploads* the result to Netlify, wh
 keeps Netlify build usage near zero.
 
 Each production deploy still costs 15 Netlify credits wherever it is built (the
-team ran out on 2026-10-19), so production deploys are **batched weekly**:
+team ran out on 2026-10-19; the free plan is 300 credits a month and pauses every
+site when they run out), so production deploys are **batched weekly, and only
+happen when something changed**:
 
 - **Push to `main`:** runs `netlify build` on the runner as a free CI check. Nothing
   is uploaded or deployed.
-- **Wednesdays 14:00 UTC (cron):** builds and deploys the current `main` to production.
+- **Wednesdays 14:00 UTC (cron):** deploys the current `main` to production **only if
+  it differs from what is live.** `.github/scripts/should-deploy.sh` reads the live
+  deploy from the Netlify API (its title is the commit SHA) and compares. If nothing
+  that ships has changed, the run stops in seconds and costs nothing. Before this
+  check existed, the cron redeployed the same commit seven weeks running (105 credits).
+- **Changes that never deploy on their own:** `.github/`, `docs/`, `tests/`,
+  `playwright.config.ts`, `prisma/manual-migrations/`, `.env.example`, `CLAUDE.md`,
+  `README.md`. They ship with the next real change.
 - **Out-of-cycle deploy:** `gh workflow run deploy.yml`, **only when the user asks
-  for one.** It ships whatever is on `main`. Never deploy just because you pushed.
+  for one.** It ships whatever is on `main`, and is skipped too if nothing changed.
+  Never deploy just because you pushed.
+- **Forced deploy:** `gh workflow run deploy.yml -f force=true`, only when the user asks.
+  Needed when the code is unchanged but the result isn't: a Netlify env var change,
+  or a `.github` change that alters the build (for example the Node version).
+- **Rollback lock:** if production was rolled back in the Netlify UI, it is locked
+  and the run skips with a note saying so. Unlock it in Netlify to resume deploys.
 - **Pull requests** still get a free draft preview at `pr-<number>--<site>.netlify.app`.
 - **Do not** run `netlify deploy`, `netlify build`, or `netlify deploy --build` locally.
 - **Do not** trigger deploys/builds through the Netlify UI, Netlify build hooks, or the
