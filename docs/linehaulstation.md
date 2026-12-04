@@ -111,6 +111,14 @@ All emails use the Lanework template in `lib/labs-email.ts`, sent from
   Chicago in winter and 9 am in summer. It covers the previous Chicago day, is never
   sent twice for the same day, and is skipped when there was no activity.
 
+### Previewing emails
+
+`node scripts/preview-drip-emails.mjs [outDir]` renders every Lanework email (drip
+sequence, gated download, newsletter welcome, blog broadcast, contact notification,
+and the portal's invite, sign-in alert and digest) to HTML without sending anything.
+They all share one layout in `lib/labs-email.ts`, built from the design system, with
+the logo from `public/email/lanework-logo.png`.
+
 ## Running it locally
 
 ```
