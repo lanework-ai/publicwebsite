@@ -10,7 +10,7 @@ effective: "[Month DD, 2026]"
 
 **Effective [Month DD, 2026] · Version 1.0**
 
-These terms cover your use of the Linehaul Station portal at linehaulstation.lanework.ai (the "Portal"). [Lanework legal entity name] ("Lanework", "we", "us") runs the Portal. By setting your password, signing in, or using the Portal, you agree to these terms on behalf of yourself and the organization that invited you ("your organization"). If you do not agree, do not use the Portal.
+These terms cover your use of the Linehaul Station portal at lanework.ai/linehaulstation (the "Portal"). [Lanework legal entity name] ("Lanework", "we", "us") runs the Portal. By setting your password, signing in, or using the Portal, you agree to these terms on behalf of yourself and the organization that invited you ("your organization"). If you do not agree, do not use the Portal.
 
 ## 1. What the Portal is
 

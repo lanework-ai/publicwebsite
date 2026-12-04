@@ -78,16 +78,12 @@ invite and signs them out everywhere.
    next visit, and can only sign out until they do. Each acceptance adds a new row to
    `terms_acceptances`. Rows are never overwritten.
 
-Before anyone is invited, counsel should review both drafts. Three things need fixing
-in them:
-
-- `PRIVACY.md` lists **Vercel** and **Neon** as providers. They should be **Netlify**,
-  **Supabase** and **Resend**.
-- Both give the address as `linehaulstation.lanework.ai`. It should be
-  `lanework.ai/linehaulstation`.
-- Both have [bracketed] items to fill in.
-
-Remove the DRAFT banner at the top of each once that's done.
+Before anyone is invited, counsel should review both drafts. The address and the
+service providers (Netlify, Cloudflare, Supabase, Resend) are already correct, as is
+the line that there is no session recording or third-party analytics. Still to fill in:
+the legal entity name, mailing address, governing state, liability cap, retention
+period and effective date (every remaining [bracketed] item). Then remove the DRAFT
+banner at the top of each.
 
 ## What gets recorded
 

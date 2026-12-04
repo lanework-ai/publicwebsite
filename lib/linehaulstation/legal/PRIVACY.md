@@ -10,7 +10,7 @@ effective: "[Month DD, 2026]"
 
 **Effective [Month DD, 2026] · Version 1.0**
 
-This notice explains what [Lanework legal entity name] ("Lanework", "we") collects when you use the Linehaul Station portal at linehaulstation.lanework.ai, and how we use it.
+This notice explains what [Lanework legal entity name] ("Lanework", "we") collects when you use the Linehaul Station portal at lanework.ai/linehaulstation, and how we use it.
 
 ## What we collect
 
@@ -27,7 +27,7 @@ This notice explains what [Lanework legal entity name] ("Lanework", "we") collec
 - **Technical information:** IP address, browser and device type, and timestamps.
 - **Your notes and statuses:** what you and your teammates enter on the Portal.
 
-**Session recording:** [We do not record your screen or keystrokes.] [If you turn on session replay, replace this with a plain description of it.]
+**Session recording:** We do not record your screen or keystrokes.
 
 ## Why we use it
 
@@ -41,16 +41,16 @@ We do not sell your information, and we do not use it for advertising.
 ## Cookies and similar storage
 
 - **Required:** a cookie that keeps you signed in.
-- **Analytics:** cookies or similar storage set by our analytics provider, so we can measure how the Portal is used.
+- **Analytics:** none. We record how the Portal is used on our own servers, without analytics cookies or third-party analytics tools.
 - **Preferences:** your text size and light or dark mode, saved in your browser.
 
 ## Who we share it with
 
 We share it only with service providers that run the Portal for us:
 
-- **Vercel:** hosting.
-- **Neon:** database.
-- **PostHog:** product analytics.
+- **Netlify:** hosting.
+- **Cloudflare:** network delivery and security.
+- **Supabase:** database.
 - **Resend:** email.
 
 Each may process your information only to provide its service to us. We may also disclose information if the law requires it, or to protect our rights or the security of the Portal.
