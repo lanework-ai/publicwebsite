@@ -59,6 +59,7 @@ Read this section carefully.
 - **What it is not.** Scores, distances, drive times, archetypes, "chance it passes the node" figures, and research notes are **estimates and opinions**. They are not safety ratings, credit checks, endorsements, or recommendations to hire any carrier.
 - **It may be wrong.** Information may be incomplete, out of date, or inaccurate. Some carriers have known data gaps, which are described on the Portal.
 - **Check before you contract.** Before working with any carrier, you are responsible for your own checks, including operating authority, insurance, safety record, and contract terms.
+- **Your decisions are yours.** Lanework makes no claims or promises about any carrier on the shortlist. How you and your organization use the shortlist, and anything you decide or do because of it, including contacting, hiring, or not hiring a carrier, is your responsibility, not Lanework's.
 
 ## 6. Contacting carriers
 

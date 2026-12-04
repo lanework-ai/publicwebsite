@@ -481,12 +481,23 @@ td[data-l]::before{display:none}
 .acct-in{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:0 14px;min-height:40px;font-size:15px;color:var(--lw-fg-2)}
 .acct-in b{color:var(--lw-fg);font-weight:500}
 .signout{display:inline;margin:0}
-.signout .link-btn{min-height:40px}
+.signout .link-btn{min-height:44px}
 .savetoast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,12px);z-index:200;max-width:calc(100vw - 32px);background:var(--lw-panel);color:var(--lw-fg);border:1px solid var(--lw-line-3);border-radius:8px;padding:12px 18px;font-size:16px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 .savetoast.show{opacity:1;transform:translate(-50%,0)}
 .savetoast.err{border-color:var(--st-fail)}
 .foot-legal a{color:var(--lw-fg-2)}
-@media (max-width:560px){.acct-in{justify-content:space-between}}
+@media (max-width:560px){
+  .acct-in{flex-wrap:nowrap;justify-content:space-between;gap:12px}
+  #who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .acct-org{display:none}
+  .signout{flex-shrink:0}
+}
+/* Touch screens: every control at least 44px tall, for reviewers using phones and tablets */
+@media (pointer:coarse){
+  .signout .link-btn,.link-btn{min-height:44px}
+  .btn-sm{min-height:44px}
+  .head .brand{min-height:44px;min-width:44px;display:inline-flex;align-items:center}
+}
 @media print{.savetoast{display:none}}
 </style>
 </head>
@@ -676,7 +687,7 @@ td[data-l]::before{display:none}
         </svg>
       </a>
       <p><b style="color:var(--lw-fg-2);font-weight:500">Lanework Inference Engine</b> · Linehaul #1 (West Memphis) carrier shortlist</p>
-      <p class="foot-legal">Confidential. Use is subject to the <a href="/linehaulstation/terms" target="_blank" rel="noopener">Terms of Use</a> · <a href="/linehaulstation/privacy" target="_blank" rel="noopener">Privacy Notice</a></p>
+      <p class="foot-legal">Scores and notes are estimates and opinions, not recommendations; check any carrier yourself before working with it. Confidential. Use is subject to the <a href="/linehaulstation/terms" target="_blank" rel="noopener">Terms of Use</a> · <a href="/linehaulstation/privacy" target="_blank" rel="noopener">Privacy Notice</a></p>
     </div>
   </footer>
 </main>
@@ -764,7 +775,7 @@ const ME=BOOT.me||{name:'',email:'',org:''};
 const API='/linehaulstation/api';
 const PERSON='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="5.5" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M2.5 14c.8-2.6 3-4 5.5-4s4.7 1.4 5.5 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 let BOOK={carriers:(BOOT.book&&BOOT.book.carriers)||{}},bookAt=Date.now();
-if(ME.name)$('who').innerHTML=`Signed in as <b>${esc(ME.name)}</b>${ME.org?` · ${esc(ME.org)}`:''}`;
+if(ME.name)$('who').innerHTML=`Signed in as <b>${esc(ME.name)}</b>${ME.org?`<span class="acct-org"> · ${esc(ME.org)}</span>`:''}`;
 
 function entry(c){return BOOK.carriers[c.dot]||{status:'none',notes:[]}}
 const reviewerNotes=e=>e.notes.filter(n=>n.kind!=='web').length;

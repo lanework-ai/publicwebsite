@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
- * Render every Lanework drip email, plus the contact-form admin notification, to HTML
- * so they can be reviewed in a browser without sending anything. Bundles
+ * Render every Lanework email to HTML so they can be reviewed in a browser without
+ * sending anything: the drip sequence, the gated download, the newsletter welcome, the
+ * blog broadcast, the contact-form notification, and the Linehaul Station portal's
+ * invite, sign-in alert and daily digest. Bundles
  * lib/labs-email.ts with esbuild and calls the real renderLaneworkDrip() and
  * contactNotificationHtml(), so what you see here is exactly what Resend would deliver.
  *
@@ -86,7 +88,12 @@ try {
     },
   })
 
-  const { renderLaneworkDrip, contactNotificationHtml } = await import(pathToFileURL(bundlePath).href)
+  // Point the email logo at this repo's public/ folder, so previews show it before deploy.
+  process.env.EMAIL_ASSET_ROOT = pathToFileURL(join(projectRoot, 'public')).href
+  const {
+    renderLaneworkDrip, contactNotificationHtml, gatedDownloadHtml, welcomeHtml, blogBroadcastHtml,
+    renderStationInvite, renderStationSigninAlert, renderStationDigest,
+  } = await import(pathToFileURL(bundlePath).href)
 
   mkdirSync(outDir, { recursive: true })
   const index = []
@@ -111,6 +118,20 @@ try {
   }
   const contactRows = CONTACT_CASES.map((c) => `<tr><td>${c.label}</td><td><a href="./${c.file}">open</a></td></tr>`).join('\n')
 
+  const OTHER = [
+    ['Gated download', 'gated-download.html', gatedDownloadHtml({ name: 'jordan reyes', contentTitle: 'Driver Retention Is a Data Problem', contentTypeLabel: 'white paper', downloadUrl: 'https://lanework.ai/api/gated-content/download?token=example', resourceUrl: 'https://lanework.ai/research/driver-retention-is-a-data-problem' })],
+    ['Newsletter welcome', 'newsletter-welcome.html', welcomeHtml('preview@example.com')],
+    ['Blog broadcast', 'blog-broadcast.html', blogBroadcastHtml({ title: 'One in Six Miles Earns $0', excerpt: 'Empty miles are the quiet tax on every carrier. We measured how many there are on the I-40 and I-55 corridors.', slug: 'one-in-six-miles-earns-zero', readTime: '6 min read', categories: ['Research'], recipientEmail: 'preview@example.com' })],
+    ['Linehaul Station invite', 'station-invite.html', renderStationInvite({ name: 'Jeff Example', orgName: 'Linehaul Station #1 - West Memphis', link: 'https://lanework.ai/linehaulstation/invite/EXAMPLE-TOKEN', expiresDays: 7 }).html],
+    ['Linehaul Station sign-in alert', 'station-signin-alert.html', renderStationSigninAlert({ name: 'Jeff Example', orgName: 'Linehaul Station #1 - West Memphis', email: 'jeff@example.com', when: 'Dec 9, 2026, 8:14 AM' }).html],
+    ['Linehaul Station daily digest', 'station-digest.html', renderStationDigest({ day: 'Tuesday, December 8, 2026', adminUrl: 'https://lanework.ai/admin/linehaulstation', people: [{ name: 'Jeff Example', orgName: 'Linehaul Station #1 - West Memphis', activeMinutes: 42, carriersOpened: 17, notesAdded: 5, statusChanges: 8, exports: 1 }] }).html],
+  ]
+  for (const [, file, html] of OTHER) {
+    writeFileSync(join(outDir, file), html, 'utf8')
+    console.log(`other    ${file}`)
+  }
+  const otherRows = OTHER.map(([label, file]) => `<tr><td>${label}</td><td><a href="./${file}">open</a></td></tr>`).join('\n')
+
   const rows = index
     .map(
       (r) =>
@@ -128,6 +149,10 @@ code{background:#f4f4f5;padding:2px 5px;border-radius:4px}</style>
 <table><tr><th>Paper</th><th>Send</th><th>Subject</th><th></th></tr>
 ${rows}
 </table>
+<h2>Other emails</h2>
+<table><tr><th>Email</th><th></th></tr>
+${otherRows}
+</table>
 <h2>Contact notification</h2>
 <table><tr><th>Case</th><th></th></tr>
 ${contactRows}
@@ -135,7 +160,7 @@ ${contactRows}
     'utf8'
   )
 
-  console.log(`\nWrote ${index.length + CONTACT_CASES.length} emails to ${outDir}`)
+  console.log(`\nWrote ${index.length + CONTACT_CASES.length + OTHER.length} emails to ${outDir}`)
   console.log(`Open ${join(outDir, 'index.html')}`)
 } finally {
   rmSync(tmp, { recursive: true, force: true })

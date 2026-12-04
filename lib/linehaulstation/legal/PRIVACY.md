@@ -55,6 +55,10 @@ We share it only with service providers that run the Portal for us:
 
 Each may process your information only to provide its service to us. We may also disclose information if the law requires it, or to protect our rights or the security of the Portal.
 
+## About the shortlist
+
+The shortlist's scores, estimates, and research notes are Lanework's opinions based largely on public records. They may be incomplete or wrong. We make no claims or promises about any carrier listed, and we are not responsible for how you use the shortlist or for any decision you make based on it. Our [Terms of Use](/terms) (sections 5, 10 and 11) explain this in full.
+
 ## Carrier information on the Portal
 
 Carrier names and business contact details come largely from public federal records. If you are a carrier with a question about your information, contact us at the address below.

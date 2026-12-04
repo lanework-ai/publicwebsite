@@ -25,9 +25,28 @@ const REPLY_TO = process.env.SALES_REPLY_TO || 'hello@lanework.ai'
 // Defaults to lanework.ai; override with LANEWORK_SITE_URL.
 const SITE_ROOT = process.env.LANEWORK_SITE_URL || 'https://lanework.ai'
 
-const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
-const ACCENT = '#4f6bff'
-const HEADER_BG = '#0d1016'
+// Lanework design system (brand/lanework-tokens.css): dark-only, a near-black canvas,
+// hairline borders, an off-white text ramp and one indigo accent. Email clients need
+// solid colours, so the white-alpha hairlines are pre-blended onto the panel colour.
+const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Helvetica,Arial,sans-serif"
+const MONO = "ui-monospace,'SF Mono',Menlo,Consolas,monospace"
+const ACCENT = '#4f6bff' // buttons
+const LINK = '#7e95ff' // accent-soft: text links and eyebrows, readable on the dark panel
+const CANVAS = '#08090a'
+const PANEL = '#0d0e10'
+const PANEL_ACCENT = '#101528'
+const LINE = '#232428' // hairline on the panel
+const FG = '#f4f5f6' // headings, emphasis
+const FG2 = '#cfd2d6' // body text
+const MUTED = '#aab0b8'
+const FAINT = '#969ca5'
+const DIM = '#888e97'
+// The lane-mark lockup (public/email/lanework-logo.png, rendered from
+// public/labs/logo-lockup-dark.svg) as a hosted PNG: Gmail and Outlook block SVG.
+// It carries its own #08090a background so it stays visible if a client recolours
+// the email. EMAIL_ASSET_ROOT lets local previews point at the repo's public/ folder.
+const ASSET_ROOT = process.env.EMAIL_ASSET_ROOT || 'https://www.lanework.ai'
+const LOGO_URL = `${ASSET_ROOT}/email/lanework-logo.png`
 
 const esc = (v: unknown): string =>
   String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -50,18 +69,20 @@ function button(label: string, href: string): string {
   return `
     <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;">
       <tr>
-        <td align="center" bgcolor="${ACCENT}" style="background-color:${ACCENT};border-radius:8px;padding:15px 34px;">
-          <a href="${href}" style="display:inline-block;font-family:${FONT};font-size:15px;font-weight:700;line-height:1.1;color:#ffffff !important;text-decoration:none;white-space:nowrap;"><font color="#ffffff" style="color:#ffffff !important;">${label}</font></a>
+        <td align="center" bgcolor="${ACCENT}" style="background-color:${ACCENT};border-radius:6px;padding:14px 28px;">
+          <a href="${href}" style="display:inline-block;font-family:${FONT};font-size:15px;font-weight:500;line-height:1.1;color:#ffffff !important;text-decoration:none;white-space:nowrap;"><font color="#ffffff" style="color:#ffffff !important;">${label}</font></a>
         </td>
       </tr>
     </table>`
 }
 
 /**
- * Wraps body rows in the full Lanework email document. `body` is interpolated
- * straight into a <table>, so it must be a sequence of <tr><td>...</td></tr> rows.
- * A bare <table> or <p> here is reparented by the HTML parser: it lands outside the
- * padded cell (flush against the card edge) and pushes the footer out of the card.
+ * Wraps body rows in the Lanework email layout (design system: dark canvas, logo,
+ * hairline-bordered panel, weight-500 sentence-case heading, one indigo accent).
+ * `body` is interpolated straight into a <table>, so it must be a sequence of
+ * <tr><td>...</td></tr> rows. A bare <table> or <p> here is reparented by the HTML
+ * parser: it lands outside the padded cell and pushes the footer out of the panel.
+ * `eyebrow` is an optional small monospace label above the heading.
  */
 function shell(opts: {
   title: string
@@ -70,53 +91,56 @@ function shell(opts: {
   body: string
   footerVariant?: 'marketing' | 'internal' | 'account'
   email?: string
+  eyebrow?: string
 }): string {
   const year = new Date().getFullYear()
   const unsub =
     opts.footerVariant === 'internal' || opts.footerVariant === 'account' || !opts.email
       ? ''
-      : `<p style="margin:8px 0 0 0;font-size:12px;line-height:1.6;color:#94a3b8;"><a href="${unsubscribeUrl(opts.email)}" style="color:#94a3b8;text-decoration:underline;">Unsubscribe</a></p>`
+      : `<p style="margin:8px 0 0 0;font-size:12px;line-height:1.6;color:${DIM};"><a href="${unsubscribeUrl(opts.email)}" style="color:${DIM};text-decoration:underline;">Unsubscribe</a></p>`
+  const reason =
+    opts.footerVariant === 'internal'
+      ? 'Internal notification from Lanework.'
+      : opts.footerVariant === 'account'
+        ? 'You’re receiving this because Lanework invited you to the Linehaul Station portal.'
+        : 'You’re receiving this because you signed up at Lanework.'
   return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "https://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="https://www.w3.org/1999/xhtml" lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="light only">
-  <meta name="supported-color-schemes" content="light only">
+  <meta name="color-scheme" content="dark only">
+  <meta name="supported-color-schemes" content="dark only">
   <title>${esc(opts.title)}</title>
   <style>
-    :root { color-scheme: light only; supported-color-schemes: light only; }
-    body { margin:0; padding:0; width:100% !important; -webkit-text-size-adjust:100%; }
+    :root { color-scheme: dark only; supported-color-schemes: dark only; }
+    body { margin:0; padding:0; width:100% !important; -webkit-text-size-adjust:100%; background-color:${CANVAS}; }
     table { border-collapse:collapse; }
     a { text-decoration:none; }
     @media only screen and (max-width:600px) { .container { width:100% !important; } .px { padding-left:24px !important; padding-right:24px !important; } }
   </style>
 </head>
-<body style="margin:0;padding:0;background-color:#eef2f5;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#eef2f5;">${esc(opts.preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#eef2f5" style="background-color:#eef2f5;">
-    <tr><td align="center" style="padding:32px 16px;">
+<body style="margin:0;padding:0;background-color:${CANVAS};">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${CANVAS};">${esc(opts.preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="${CANVAS}" style="background-color:${CANVAS};">
+    <tr><td align="center" style="padding:28px 16px 40px 16px;">
       <table role="presentation" class="container" cellpadding="0" cellspacing="0" border="0" width="600" style="width:600px;max-width:600px;">
-        <tr><td bgcolor="${HEADER_BG}" align="center" style="background-color:${HEADER_BG};border-radius:14px 14px 0 0;padding:30px 40px 26px 40px;">
-          <span style="font-family:${FONT};font-size:20px;font-weight:500;letter-spacing:3px;color:#f4f5f6;">LANEWORK</span>
+        <tr><td class="px" style="padding:4px 8px 24px 8px;">
+          <a href="${SITE_ROOT}" style="text-decoration:none;"><img src="${LOGO_URL}" width="212" height="40" alt="LANEWORK" style="display:block;width:212px;height:40px;border:0;outline:none;color:${FG};font-family:${FONT};font-size:18px;font-weight:500;letter-spacing:3px;" /></a>
         </td></tr>
-        <tr><td bgcolor="${ACCENT}" style="background-color:${ACCENT};font-size:0;line-height:0;height:3px;">&nbsp;</td></tr>
-        <tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:36px 0 8px 0;">
+        <tr><td bgcolor="${PANEL}" style="background-color:${PANEL};border:1px solid ${LINE};border-radius:10px;padding:36px 0 8px 0;">
           <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="px">
             <tr><td class="px" style="padding:0 40px 8px 40px;font-family:${FONT};">
-              <h1 style="margin:0 0 18px 0;font-size:22px;line-height:1.3;font-weight:600;color:#0f172a;">${esc(opts.heading)}</h1>
+              ${opts.eyebrow ? `<p style="margin:0 0 12px 0;font-family:${MONO};font-size:11px;line-height:1.4;letter-spacing:0.14em;text-transform:uppercase;color:${LINK};">${esc(opts.eyebrow)}</p>` : ''}
+              <h1 style="margin:0 0 18px 0;font-size:24px;line-height:1.25;font-weight:500;letter-spacing:-0.01em;color:${FG};">${esc(opts.heading)}</h1>
             </td></tr>
             ${opts.body}
-            <tr><td style="padding:0 40px 36px 40px;">&nbsp;</td></tr>
+            <tr><td style="padding:0 40px 32px 40px;">&nbsp;</td></tr>
           </table>
         </td></tr>
-        <tr><td bgcolor="#f4f6f8" align="center" style="background-color:#f4f6f8;border-radius:0 0 14px 14px;padding:24px 40px 28px 40px;font-family:${FONT};">
-          ${opts.footerVariant === 'internal'
-            ? `<p style="margin:0 0 4px 0;font-size:12px;line-height:1.6;color:#94a3b8;">Internal notification from Lanework.</p>`
-            : opts.footerVariant === 'account'
-              ? `<p style="margin:0 0 4px 0;font-size:12px;line-height:1.6;color:#94a3b8;">You're receiving this because Lanework invited you to the Linehaul Station portal.</p>`
-              : `<p style="margin:0 0 4px 0;font-size:12px;line-height:1.6;color:#94a3b8;">You're receiving this because you signed up at Lanework.</p>`}
-          <p style="margin:0;font-size:12px;line-height:1.6;color:#b6c0cc;">&copy; ${year} Lanework. Applied AI research &middot; logistics.</p>
+        <tr><td class="px" align="left" style="padding:22px 8px 0 8px;font-family:${FONT};">
+          <p style="margin:0 0 4px 0;font-size:12px;line-height:1.6;color:${DIM};">${reason}</p>
+          <p style="margin:0;font-size:12px;line-height:1.6;color:${DIM};">&copy; ${year} Lanework &middot; Applied AI research for logistics</p>
           ${unsub}
         </td></tr>
       </table>
@@ -126,38 +150,38 @@ function shell(opts: {
 </html>`.trim()
 }
 
-function gatedDownloadHtml(data: { name: string; contentTitle: string; contentTypeLabel: string; downloadUrl: string; resourceUrl: string }): string {
+export function gatedDownloadHtml(data: { name: string; contentTitle: string; contentTypeLabel: string; downloadUrl: string; resourceUrl: string }): string {
   const body = `
-    <tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.65;color:#1a2b3c;">
+    <tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.65;color:${FG2};">
       <p style="margin:0 0 14px 0;">Hi ${esc(firstName(data.name))},</p>
       <p style="margin:0;">Thanks for requesting our ${esc(data.contentTypeLabel)}, &#8220;<strong>${esc(data.contentTitle)}</strong>.&#8221; Your download is one click away.</p>
     </td></tr>
     <tr><td align="center" style="padding:24px 40px;">${button('Download the PDF', data.downloadUrl)}</td></tr>
-    <tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:13px;line-height:1.6;color:#64748b;text-align:center;">
+    <tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:13px;line-height:1.6;color:${FAINT};text-align:center;">
       Button not working? Paste this link into your browser:<br>
-      <a href="${data.downloadUrl}" style="color:${ACCENT};word-break:break-all;">${esc(data.downloadUrl)}</a>
+      <a href="${data.downloadUrl}" style="color:${LINK};word-break:break-all;">${esc(data.downloadUrl)}</a>
     </td></tr>
-    <tr><td class="px" style="padding:22px 40px 0 40px;font-family:${FONT};font-size:14px;line-height:1.6;color:#475569;">
-      Heads up: this link expires in 24 hours. If it stops working, you can <a href="${data.resourceUrl}" style="color:${ACCENT};font-weight:600;text-decoration:underline;">grab a fresh one here</a>.
+    <tr><td class="px" style="padding:22px 40px 0 40px;font-family:${FONT};font-size:14px;line-height:1.6;color:${MUTED};">
+      Heads up: this link expires in 24 hours. If it stops working, you can <a href="${data.resourceUrl}" style="color:${LINK};font-weight:500;text-decoration:underline;">grab a fresh one here</a>.
     </td></tr>
-    <tr><td class="px" style="padding:22px 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.6;color:#1a2b3c;">
+    <tr><td class="px" style="padding:22px 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.6;color:${FG2};">
       <p style="margin:0 0 2px 0;">Thanks,</p>
-      <p style="margin:0;color:#0f172a;">The Lanework team</p>
+      <p style="margin:0;color:${FG};">The Lanework team</p>
     </td></tr>`
   return shell({ title: `Your download: ${data.contentTitle}`, preheader: `Your copy of "${data.contentTitle}" is ready to download.`, heading: 'Your research is ready', body })
 }
 
-function welcomeHtml(email: string): string {
+export function welcomeHtml(email: string): string {
   const body = `
-    <tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.65;color:#1a2b3c;">
+    <tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.65;color:${FG2};">
       <p style="margin:0 0 14px 0;">Hi there,</p>
       <p style="margin:0;">Thanks for subscribing to Lanework research. You'll get our white papers and benchmarks as they ship: independent analysis of how freight actually moves, no sales pitch.</p>
     </td></tr>
     <tr><td class="px" style="padding:20px 40px 0 40px;">
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#f0f2ff" style="background-color:#f0f2ff;border-radius:8px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="${PANEL_ACCENT}" style="background-color:${PANEL_ACCENT};border-radius:8px;">
         <tr><td width="4" bgcolor="${ACCENT}" style="background-color:${ACCENT};border-radius:8px 0 0 8px;">&nbsp;</td>
-        <td style="padding:16px 18px;font-family:${FONT};font-size:14px;line-height:1.7;color:#334155;">
-          <strong style="color:#0f172a;">What to expect</strong><br>
+        <td style="padding:16px 18px;font-family:${FONT};font-size:14px;line-height:1.7;color:${FG2};">
+          <strong style="color:${FG};">What to expect</strong><br>
           Driver retention, carrier performance, and asset utilization research<br>
           Recurring benchmarks and scorecards<br>
           One or two emails a month
@@ -165,9 +189,9 @@ function welcomeHtml(email: string): string {
       </table>
     </td></tr>
     <tr><td align="center" style="padding:24px 40px;">${button('Read the latest research', `${SITE_ROOT}/research`)}</td></tr>
-    <tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.6;color:#1a2b3c;">
+    <tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.6;color:${FG2};">
       <p style="margin:0 0 2px 0;">Best,</p>
-      <p style="margin:0;color:#0f172a;">The Lanework team</p>
+      <p style="margin:0;color:${FG};">The Lanework team</p>
     </td></tr>`
   return shell({ title: 'Welcome to Lanework research', preheader: 'Thanks for subscribing. Here is what to expect.', heading: 'Welcome to Lanework', body, email })
 }
@@ -221,7 +245,7 @@ export async function sendLaneworkNewsletter(email: string) {
           preheader: `${email} subscribed`,
           heading: 'New subscriber',
           footerVariant: 'internal',
-          body: `<tr><td class="px" style="padding:0 40px;font-family:${FONT};font-size:15px;line-height:1.6;color:#1a2b3c;">A new subscriber joined the Lanework research list: <a href="mailto:${esc(email)}" style="color:${ACCENT};">${esc(email)}</a>.</td></tr>`,
+          body: `<tr><td class="px" style="padding:0 40px;font-family:${FONT};font-size:15px;line-height:1.6;color:${FG2};">A new subscriber joined the Lanework research list: <a href="mailto:${esc(email)}" style="color:${LINK};">${esc(email)}</a>.</td></tr>`,
         }),
       })
     }
@@ -401,14 +425,14 @@ function dripParas(items: string[]): string {
 
 function dripBrandedHtml(ctx: LaneworkDripContext, copy: DripStepCopy): string {
   const body = `
-    <tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.65;color:#1a2b3c;">
+    <tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.65;color:${FG2};">
       <p style="margin:0 0 14px 0;">Hi ${esc(firstName(ctx.name))},</p>
       ${dripParas(copy.paras)}
     </td></tr>
     <tr><td align="center" style="padding:24px 40px;">${button(copy.cta.label, copy.cta.href)}</td></tr>
-    <tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.6;color:#1a2b3c;">
+    <tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.6;color:${FG2};">
       <p style="margin:0 0 2px 0;">Thanks,</p>
-      <p style="margin:0;color:#0f172a;">The Lanework team</p>
+      <p style="margin:0;color:${FG};">The Lanework team</p>
     </td></tr>`
   return shell({ title: copy.subject, preheader: copy.preheader, heading: copy.heading, body, email: ctx.to })
 }
@@ -477,7 +501,7 @@ export async function sendLaneworkDripEmail(step: 1 | 2 | 3, ctx: LaneworkDripCo
 
 // ---- Blog broadcast (new-note announcement to Lanework subscribers) ----------
 
-function blogBroadcastHtml(data: {
+export function blogBroadcastHtml(data: {
   title: string
   excerpt: string
   slug: string
@@ -494,8 +518,8 @@ function blogBroadcastHtml(data: {
       <img src="${data.mainImageUrl}" alt="${esc(data.title)}" width="520" style="width:100%;max-width:520px;height:auto;border-radius:10px;display:block;" />
     </td></tr>` : ''}
     <tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};">
-      ${metaBits.length > 0 ? `<p style="margin:0 0 10px 0;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:#64748b;">${metaBits.join(' &middot; ')}</p>` : ''}
-      <p style="margin:0 0 18px 0;font-size:16px;line-height:1.65;color:#1a2b3c;">${esc(data.excerpt)}</p>
+      ${metaBits.length > 0 ? `<p style="margin:0 0 10px 0;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:${FAINT};">${metaBits.join(' &middot; ')}</p>` : ''}
+      <p style="margin:0 0 18px 0;font-size:16px;line-height:1.65;color:${FG2};">${esc(data.excerpt)}</p>
     </td></tr>
     <tr><td align="center" style="padding:8px 40px 24px 40px;">${button('Read the note', postUrl)}</td></tr>`
   return shell({
@@ -574,8 +598,8 @@ function visibleMessage(message: string | null | undefined, intent: string | nul
 export function contactNotificationHtml(contact: ContactNotification): string {
   const row = (label: string, valueHtml: string) => `
         <tr>
-          <td style="padding:11px 0;border-bottom:1px solid #eef2f5;font-family:${FONT};font-size:13px;font-weight:600;color:#64748b;width:120px;vertical-align:top;">${esc(label)}</td>
-          <td style="padding:11px 0;border-bottom:1px solid #eef2f5;font-family:${FONT};font-size:14px;line-height:1.5;color:#0f172a;">${valueHtml}</td>
+          <td style="padding:11px 0;border-bottom:1px solid ${LINE};font-family:${FONT};font-size:13px;font-weight:500;color:${FAINT};width:120px;vertical-align:top;">${esc(label)}</td>
+          <td style="padding:11px 0;border-bottom:1px solid ${LINE};font-family:${FONT};font-size:14px;line-height:1.5;color:${FG};">${valueHtml}</td>
         </tr>`
 
   const message = visibleMessage(contact.message, contact.intent)
@@ -583,7 +607,7 @@ export function contactNotificationHtml(contact: ContactNotification): string {
     <tr><td class="px" style="padding:0 40px 0 40px;">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
         ${row('Name', esc(contact.name))}
-        ${row('Email', `<a href="mailto:${esc(contact.email)}" style="color:${ACCENT};text-decoration:underline;">${esc(contact.email)}</a>`)}
+        ${row('Email', `<a href="mailto:${esc(contact.email)}" style="color:${LINK};text-decoration:underline;">${esc(contact.email)}</a>`)}
         ${row('Company', esc(contact.company))}
         ${contact.intent ? row('Interested in', esc(contact.intent)) : ''}
         ${contact.fleetSize ? row('Fleet size', esc(contact.fleetSize)) : ''}
@@ -593,11 +617,11 @@ export function contactNotificationHtml(contact: ContactNotification): string {
     <tr><td class="px" style="padding:24px 40px 0 40px;font-family:${FONT};">
       ${
         message
-          ? `<p style="margin:0 0 10px 0;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;">Message</p>
+          ? `<p style="margin:0 0 10px 0;font-size:12px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:${DIM};">Message</p>
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
-        <td bgcolor="#f0f2ff" style="background-color:#f0f2ff;border-left:4px solid ${ACCENT};border-radius:0 8px 8px 0;padding:16px 18px;font-family:${FONT};font-size:14px;line-height:1.65;color:#0f172a;word-break:break-word;overflow-wrap:anywhere;">${esc(message).replace(/\r?\n/g, '<br>')}</td>
+        <td bgcolor="${PANEL_ACCENT}" style="background-color:${PANEL_ACCENT};border-left:4px solid ${ACCENT};border-radius:0 8px 8px 0;padding:16px 18px;font-family:${FONT};font-size:14px;line-height:1.65;color:${FG};word-break:break-word;overflow-wrap:anywhere;">${esc(message).replace(/\r?\n/g, '<br>')}</td>
       </tr></table>`
-          : `<p style="margin:0;font-size:13px;line-height:1.6;color:#94a3b8;">No message provided.</p>`
+          : `<p style="margin:0;font-size:13px;line-height:1.6;color:${DIM};">No message provided.</p>`
       }
     </td></tr>`
 
@@ -653,11 +677,11 @@ const STATION_REPLY_TO = 'research@lanework.ai'
 const STATION_ALERT_TO = () => process.env.STATION_ALERT_EMAIL || ADMIN_EMAIL
 
 const p = (html: string, extra = '') =>
-  `<tr><td class="px" style="padding:0 40px 14px 40px;font-family:${FONT};font-size:16px;line-height:1.65;color:#1a2b3c;${extra}">${html}</td></tr>`
+  `<tr><td class="px" style="padding:0 40px 14px 40px;font-family:${FONT};font-size:16px;line-height:1.65;color:${FG2};${extra}">${html}</td></tr>`
 const small = (html: string) =>
-  `<tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:13px;line-height:1.6;color:#64748b;">${html}</td></tr>`
-const signoff = `<tr><td class="px" style="padding:22px 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.6;color:#1a2b3c;">
-      <p style="margin:0 0 2px 0;">Thanks,</p><p style="margin:0;color:#0f172a;">The Lanework team</p></td></tr>`
+  `<tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:13px;line-height:1.6;color:${FAINT};">${html}</td></tr>`
+const signoff = `<tr><td class="px" style="padding:22px 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.6;color:${FG2};">
+      <p style="margin:0 0 2px 0;">Thanks,</p><p style="margin:0;color:${FG};">The Lanework team</p></td></tr>`
 
 export function renderStationInvite(d: { name: string; orgName: string; link: string; expiresDays: number }): StationEmail & { to: '' } {
   const body = [
@@ -665,8 +689,8 @@ export function renderStationInvite(d: { name: string; orgName: string; link: st
     p(`Lanework has set up an account for you on <strong>Linehaul Station</strong>, the private portal for the West Memphis carrier shortlist, as part of <strong>${esc(d.orgName)}</strong>.`),
     p(`Use the button below to choose your password and sign in. Your notes and review statuses are shared with your team on the portal.`),
     `<tr><td align="center" style="padding:10px 40px 24px 40px;">${button('Set your password', d.link)}</td></tr>`,
-    small(`This link works once and expires in ${d.expiresDays} days. Button not working? Paste this link into your browser:<br><a href="${esc(d.link)}" style="color:${ACCENT};word-break:break-all;">${esc(d.link)}</a>`),
-    small(`<br>We never send passwords by email. If you weren't expecting this, you can ignore it, or tell us at <a href="mailto:${STATION_REPLY_TO}" style="color:${ACCENT};">${STATION_REPLY_TO}</a>.`),
+    small(`This link works once and expires in ${d.expiresDays} days. Button not working? Paste this link into your browser:<br><a href="${esc(d.link)}" style="color:${LINK};word-break:break-all;">${esc(d.link)}</a>`),
+    small(`<br>We never send passwords by email. If you weren't expecting this, you can ignore it, or tell us at <a href="mailto:${STATION_REPLY_TO}" style="color:${LINK};">${STATION_REPLY_TO}</a>.`),
     signoff,
   ].join('\n')
   return {
@@ -685,7 +709,7 @@ export function renderStationSigninAlert(d: { name: string; orgName: string; ema
   return {
     to: '',
     subject: `${d.name} at ${d.orgName} just signed in`,
-    html: shell({ title: 'Linehaul Station sign-in', preheader: `${d.name} at ${d.orgName} just signed in.`, heading: 'Portal sign-in', body, footerVariant: 'internal' }),
+    html: shell({ title: 'Linehaul Station sign-in', preheader: `${d.name} at ${d.orgName} just signed in.`, heading: 'Linehaul Station sign-in', body, footerVariant: 'internal' }),
   }
 }
 
@@ -700,12 +724,12 @@ export type DigestPerson = {
 }
 
 export function renderStationDigest(d: { day: string; people: DigestPerson[]; adminUrl: string }): StationEmail & { to: '' } {
-  const cell = 'padding:8px 10px 8px 0;border-bottom:1px solid #e2e8f0;font-family:' + FONT + ';font-size:14px;color:#1a2b3c;'
+  const cell = 'padding:8px 10px 8px 0;border-bottom:1px solid ${LINE};font-family:' + FONT + ';font-size:14px;color:${FG2};'
   const num = cell + 'text-align:right;'
-  const head = 'padding:0 10px 6px 0;border-bottom:1px solid #cbd5e1;font-family:' + FONT + ';font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:.04em;'
+  const head = 'padding:0 10px 6px 0;border-bottom:1px solid #2e3035;font-family:' + FONT + ';font-size:12px;color:${FAINT};text-transform:uppercase;letter-spacing:.04em;'
   const rows = d.people
     .map(
-      (x) => `<tr><td style="${cell}"><strong>${esc(x.name)}</strong><br><span style="color:#64748b;font-size:13px;">${esc(x.orgName)}</span></td>
+      (x) => `<tr><td style="${cell}"><strong>${esc(x.name)}</strong><br><span style="color:${FAINT};font-size:13px;">${esc(x.orgName)}</span></td>
         <td style="${num}">${x.activeMinutes}</td><td style="${num}">${x.carriersOpened}</td><td style="${num}">${x.notesAdded}</td><td style="${num}">${x.statusChanges}</td><td style="${num}">${x.exports}</td></tr>`,
     )
     .join('')
@@ -720,7 +744,7 @@ export function renderStationDigest(d: { day: string; people: DigestPerson[]; ad
   return {
     to: '',
     subject: `Linehaul Station activity for ${d.day}`,
-    html: shell({ title: 'Linehaul Station daily digest', preheader: `${d.people.length} ${d.people.length === 1 ? 'person was' : 'people were'} active on ${d.day}.`, heading: 'Daily digest', body, footerVariant: 'internal' }),
+    html: shell({ title: 'Linehaul Station daily digest', preheader: `${d.people.length} ${d.people.length === 1 ? 'person was' : 'people were'} active on ${d.day}.`, heading: 'Linehaul Station daily digest', body, footerVariant: 'internal' }),
   }
 }
 
