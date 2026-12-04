@@ -1,0 +1,12 @@
+{
+  "name": "linehaulstation-e2e",
+  "private": true,
+  "description": "End-to-end tests for the Linehaul Station portal. Run locally, not in CI. See docs/linehaulstation.md.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "pg": "^8.20.0"
+  }
+}

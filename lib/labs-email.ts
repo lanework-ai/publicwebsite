@@ -68,12 +68,12 @@ function shell(opts: {
   preheader: string
   heading: string
   body: string
-  footerVariant?: 'marketing' | 'internal'
+  footerVariant?: 'marketing' | 'internal' | 'account'
   email?: string
 }): string {
   const year = new Date().getFullYear()
   const unsub =
-    opts.footerVariant === 'internal' || !opts.email
+    opts.footerVariant === 'internal' || opts.footerVariant === 'account' || !opts.email
       ? ''
       : `<p style="margin:8px 0 0 0;font-size:12px;line-height:1.6;color:#94a3b8;"><a href="${unsubscribeUrl(opts.email)}" style="color:#94a3b8;text-decoration:underline;">Unsubscribe</a></p>`
   return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "https://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
@@ -113,7 +113,9 @@ function shell(opts: {
         <tr><td bgcolor="#f4f6f8" align="center" style="background-color:#f4f6f8;border-radius:0 0 14px 14px;padding:24px 40px 28px 40px;font-family:${FONT};">
           ${opts.footerVariant === 'internal'
             ? `<p style="margin:0 0 4px 0;font-size:12px;line-height:1.6;color:#94a3b8;">Internal notification from Lanework.</p>`
-            : `<p style="margin:0 0 4px 0;font-size:12px;line-height:1.6;color:#94a3b8;">You're receiving this because you signed up at Lanework.</p>`}
+            : opts.footerVariant === 'account'
+              ? `<p style="margin:0 0 4px 0;font-size:12px;line-height:1.6;color:#94a3b8;">You're receiving this because Lanework invited you to the Linehaul Station portal.</p>`
+              : `<p style="margin:0 0 4px 0;font-size:12px;line-height:1.6;color:#94a3b8;">You're receiving this because you signed up at Lanework.</p>`}
           <p style="margin:0;font-size:12px;line-height:1.6;color:#b6c0cc;">&copy; ${year} Lanework. Applied AI research &middot; logistics.</p>
           ${unsub}
         </td></tr>
@@ -636,4 +638,126 @@ export async function sendContactNotification(contact: ContactNotification) {
     console.error('[labs-email] contact notification threw', err)
     return { error: err }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Linehaul Station client portal (lanework.ai/linehaulstation)
+// Same Lanework shell as every other email here. Client-facing mail uses the
+// `account` footer; Lanework-only notifications use `internal`. Passwords are
+// never emailed: invites carry a single-use link where the person sets their own.
+// ---------------------------------------------------------------------------
+
+export type StationEmail = { to: string; subject: string; html: string; replyTo?: string }
+
+const STATION_REPLY_TO = 'research@lanework.ai'
+const STATION_ALERT_TO = () => process.env.STATION_ALERT_EMAIL || ADMIN_EMAIL
+
+const p = (html: string, extra = '') =>
+  `<tr><td class="px" style="padding:0 40px 14px 40px;font-family:${FONT};font-size:16px;line-height:1.65;color:#1a2b3c;${extra}">${html}</td></tr>`
+const small = (html: string) =>
+  `<tr><td class="px" style="padding:0 40px 0 40px;font-family:${FONT};font-size:13px;line-height:1.6;color:#64748b;">${html}</td></tr>`
+const signoff = `<tr><td class="px" style="padding:22px 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.6;color:#1a2b3c;">
+      <p style="margin:0 0 2px 0;">Thanks,</p><p style="margin:0;color:#0f172a;">The Lanework team</p></td></tr>`
+
+export function renderStationInvite(d: { name: string; orgName: string; link: string; expiresDays: number }): StationEmail & { to: '' } {
+  const body = [
+    p(`Hi ${esc(firstName(d.name))},`),
+    p(`Lanework has set up an account for you on <strong>Linehaul Station</strong>, the private portal for the West Memphis carrier shortlist, as part of <strong>${esc(d.orgName)}</strong>.`),
+    p(`Use the button below to choose your password and sign in. Your notes and review statuses are shared with your team on the portal.`),
+    `<tr><td align="center" style="padding:10px 40px 24px 40px;">${button('Set your password', d.link)}</td></tr>`,
+    small(`This link works once and expires in ${d.expiresDays} days. Button not working? Paste this link into your browser:<br><a href="${esc(d.link)}" style="color:${ACCENT};word-break:break-all;">${esc(d.link)}</a>`),
+    small(`<br>We never send passwords by email. If you weren't expecting this, you can ignore it, or tell us at <a href="mailto:${STATION_REPLY_TO}" style="color:${ACCENT};">${STATION_REPLY_TO}</a>.`),
+    signoff,
+  ].join('\n')
+  return {
+    to: '',
+    subject: 'Your Linehaul Station invite from Lanework',
+    replyTo: STATION_REPLY_TO,
+    html: shell({ title: 'Your Linehaul Station invite', preheader: 'Choose your password to open the West Memphis carrier shortlist.', heading: 'Welcome to Linehaul Station', body, footerVariant: 'account' }),
+  }
+}
+
+export function renderStationSigninAlert(d: { name: string; orgName: string; email: string; when: string }): StationEmail & { to: '' } {
+  const body = [
+    p(`<strong>${esc(d.name)}</strong> at <strong>${esc(d.orgName)}</strong> just signed in to Linehaul Station.`),
+    small(`${esc(d.email)} · ${esc(d.when)} (Chicago time). This is their first sign-in today.`),
+  ].join('\n')
+  return {
+    to: '',
+    subject: `${d.name} at ${d.orgName} just signed in`,
+    html: shell({ title: 'Linehaul Station sign-in', preheader: `${d.name} at ${d.orgName} just signed in.`, heading: 'Portal sign-in', body, footerVariant: 'internal' }),
+  }
+}
+
+export type DigestPerson = {
+  name: string
+  orgName: string
+  activeMinutes: number
+  carriersOpened: number
+  notesAdded: number
+  statusChanges: number
+  exports: number
+}
+
+export function renderStationDigest(d: { day: string; people: DigestPerson[]; adminUrl: string }): StationEmail & { to: '' } {
+  const cell = 'padding:8px 10px 8px 0;border-bottom:1px solid #e2e8f0;font-family:' + FONT + ';font-size:14px;color:#1a2b3c;'
+  const num = cell + 'text-align:right;'
+  const head = 'padding:0 10px 6px 0;border-bottom:1px solid #cbd5e1;font-family:' + FONT + ';font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:.04em;'
+  const rows = d.people
+    .map(
+      (x) => `<tr><td style="${cell}"><strong>${esc(x.name)}</strong><br><span style="color:#64748b;font-size:13px;">${esc(x.orgName)}</span></td>
+        <td style="${num}">${x.activeMinutes}</td><td style="${num}">${x.carriersOpened}</td><td style="${num}">${x.notesAdded}</td><td style="${num}">${x.statusChanges}</td><td style="${num}">${x.exports}</td></tr>`,
+    )
+    .join('')
+  const table = `<tr><td class="px" style="padding:0 40px 18px 40px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+      <tr><td style="${head}">Person</td><td style="${head}text-align:right;">Active min</td><td style="${head}text-align:right;">Carriers opened</td><td style="${head}text-align:right;">Notes</td><td style="${head}text-align:right;">Statuses</td><td style="${head}text-align:right;">Exports</td></tr>
+      ${rows}</table></td></tr>`
+  const body = [
+    p(`Client activity on Linehaul Station for <strong>${esc(d.day)}</strong> (Chicago time).`),
+    table,
+    `<tr><td align="center" style="padding:4px 40px 8px 40px;">${button('Open the admin view', d.adminUrl)}</td></tr>`,
+  ].join('\n')
+  return {
+    to: '',
+    subject: `Linehaul Station activity for ${d.day}`,
+    html: shell({ title: 'Linehaul Station daily digest', preheader: `${d.people.length} ${d.people.length === 1 ? 'person was' : 'people were'} active on ${d.day}.`, heading: 'Daily digest', body, footerVariant: 'internal' }),
+  }
+}
+
+/**
+ * Sends a portal email. With STATION_EMAIL_MODE=log (local runs and tests) the
+ * message is written to STATION_EMAIL_LOG_DIR instead of being sent.
+ */
+export async function sendStationEmail(msg: StationEmail): Promise<{ ok: boolean; error?: string }> {
+  if (!msg.to) return { ok: false, error: 'no recipient' }
+  if (process.env.STATION_EMAIL_MODE === 'log') {
+    const { mkdir, writeFile } = await import('node:fs/promises')
+    const dir = process.env.STATION_EMAIL_LOG_DIR || '/tmp/linehaulstation-emails'
+    await mkdir(dir, { recursive: true })
+    const base = `${Date.now()}-${msg.subject.replace(/[^a-z0-9]+/gi, '-').slice(0, 60)}`
+    await writeFile(`${dir}/${base}.html`, msg.html)
+    await writeFile(`${dir}/${base}.json`, JSON.stringify({ to: msg.to, subject: msg.subject, replyTo: msg.replyTo ?? null }))
+    return { ok: true }
+  }
+  try {
+    const { error } = await resend.emails.send({
+      from: `Lanework <${FROM_EMAIL}>`,
+      to: msg.to,
+      replyTo: msg.replyTo || STATION_REPLY_TO,
+      subject: msg.subject,
+      html: msg.html,
+    })
+    if (error) {
+      console.error('[linehaulstation] email failed:', error)
+      return { ok: false, error: error.message }
+    }
+    return { ok: true }
+  } catch (err) {
+    console.error('[linehaulstation] email failed:', err)
+    return { ok: false, error: err instanceof Error ? err.message : 'send failed' }
+  }
+}
+
+export function stationAlertRecipient(): string {
+  return STATION_ALERT_TO()
 }

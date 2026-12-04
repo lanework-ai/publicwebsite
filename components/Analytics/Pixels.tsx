@@ -20,7 +20,8 @@ export default function Pixels() {
   const metaId = process.env.NEXT_PUBLIC_META_PIXEL_ID
   const liPartner = process.env.NEXT_PUBLIC_LINKEDIN_PARTNER_ID
 
-  if (pathname?.startsWith('/admin')) return null
+  // Never on the admin backend, and never inside the private client portal.
+  if (pathname?.startsWith('/admin') || pathname?.startsWith('/linehaulstation')) return null
 
   return (
     <>

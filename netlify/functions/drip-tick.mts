@@ -1,5 +1,6 @@
 /**
- * Netlify Scheduled Function that pokes /api/cron/drip once a day.
+ * Netlify Scheduled Function that pokes /api/cron/drip once a day, then the
+ * Linehaul Station portal's digest (/api/cron/linehaulstation-digest).
  *
  * The schedule lives in this file's own `config` export at the bottom, not in
  * netlify.toml. Netlify hits this function on the cron, which in turn calls the
@@ -39,6 +40,16 @@ export default async (req: Request) => {
   })
   const body = await upstream.text()
   console.log(`[drip-tick] -> ${target} status=${upstream.status} body=${body.slice(0, 500)}`)
+
+  // The Linehaul Station daily digest and housekeeping ride on this same daily run
+  // instead of a second scheduled function. Its failure never affects the drip.
+  try {
+    const digestTarget = `${base}/api/cron/linehaulstation-digest`
+    const digest = await fetch(digestTarget, { method: 'GET', headers: { Authorization: `Bearer ${secret}` } })
+    console.log(`[drip-tick] -> ${digestTarget} status=${digest.status} body=${(await digest.text()).slice(0, 500)}`)
+  } catch (err) {
+    console.error('[drip-tick] linehaulstation digest failed:', err)
+  }
 
   return new Response(body, {
     status: upstream.status,

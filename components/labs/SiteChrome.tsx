@@ -29,7 +29,8 @@ export default function SiteChrome({
 }) {
   const pathname = usePathname()
 
-  if (pathname?.startsWith('/admin')) return <>{children}</>
+  // The Linehaul Station portal has its own header and footer (app/linehaulstation).
+  if (pathname?.startsWith('/admin') || pathname?.startsWith('/linehaulstation')) return <>{children}</>
 
   return (
     <div className="ll-root">
