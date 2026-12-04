@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { currentUser } from '@/lib/linehaulstation/auth'
 import { SUPPORT_EMAIL } from '@/lib/linehaulstation/config'
-import { LaneMark, LegalLinks, Message, PortalPage, one } from '../_components/Chrome'
+import { LegalLinks, Message, PortalPage, one } from '../_components/Chrome'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,8 +24,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <PortalPage footerNote="This portal records how it is used, such as sign-ins and pages viewed, so the Lanework team can support you.">
       <div className="lhs-split">
         <section className="lhs-hero" aria-labelledby="lhs-title">
-          <LaneMark size={56} />
-          <p className="lhs-eyebrow" style={{ marginTop: 20 }}>Lanework · Private portal</p>
           <h1 id="lhs-title">Linehaul Station</h1>
           <p className="lhs-lede">West Memphis carrier shortlist</p>
           <p className="lhs-sub">
