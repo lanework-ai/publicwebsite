@@ -70,10 +70,42 @@ function button(label: string, href: string): string {
     <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;">
       <tr>
         <td align="center" bgcolor="${ACCENT}" style="background-color:${ACCENT};border-radius:6px;padding:14px 28px;">
-          <a href="${href}" style="display:inline-block;font-family:${FONT};font-size:15px;font-weight:500;line-height:1.1;color:#ffffff !important;text-decoration:none;white-space:nowrap;"><font color="#ffffff" style="color:#ffffff !important;">${label}</font></a>
+          <a href="${href}" style="display:inline-block;font-family:${FONT};font-size:15px;font-weight:500;line-height:1.1;color:#ffffff;text-decoration:none;white-space:nowrap;"><font color="#ffffff" style="color:#ffffff;">${label}</font></a>
         </td>
       </tr>
     </table>`
+}
+
+/**
+ * Keeps the design-system colours in Outlook (Outlook.com, Outlook on the web and the
+ * new Outlook for Windows). When someone views mail with a light or dark background
+ * there, Outlook rewrites inline colours and tags what it changed with data-ogsc (text)
+ * and data-ogsb (backgrounds). This gives every element that sets a colour a class
+ * named after that colour, plus !important rules scoped to those tags that put the
+ * original colour back. Other clients ignore the rules.
+ */
+function pinColors(html: string): string {
+  const fg = new Set<string>()
+  const bg = new Set<string>()
+  const out = html.replace(/<([a-zA-Z][a-zA-Z0-9]*)(\s[^<>]*?)?>/g, (tag, name: string, attrs = '') => {
+    const style = /\sstyle="([^"]*)"/.exec(attrs)?.[1]
+    if (!style) return tag
+    const classes: string[] = []
+    const c = /(?:^|;)\s*color:\s*#([0-9a-fA-F]{6})/.exec(style)?.[1]?.toLowerCase()
+    const b = /background-color:\s*#([0-9a-fA-F]{6})/.exec(style)?.[1]?.toLowerCase()
+    if (c) { fg.add(c); classes.push(`lwc-${c}`) }
+    if (b) { bg.add(b); classes.push(`lwb-${b}`) }
+    if (!classes.length) return tag
+    const withClass = /\sclass="([^"]*)"/.test(attrs)
+      ? attrs.replace(/\sclass="([^"]*)"/, (_m: string, v: string) => ` class="${v} ${classes.join(' ')}"`)
+      : `${attrs} class="${classes.join(' ')}"`
+    return `<${name}${withClass}>`
+  })
+  const rules = [
+    ...[...fg].map((h) => `[data-ogsc] .lwc-${h}, .lwc-${h}[data-ogsc] { color:#${h} !important; }`),
+    ...[...bg].map((h) => `[data-ogsb] .lwb-${h}, .lwb-${h}[data-ogsb] { background-color:#${h} !important; }`),
+  ].join('\n    ')
+  return out.replace('</style>', `    /* Outlook colour pinning (see pinColors) */\n    ${rules}\n  </style>`)
 }
 
 /**
@@ -104,7 +136,7 @@ function shell(opts: {
       : opts.footerVariant === 'account'
         ? 'You’re receiving this because Lanework invited you to the Linehaul Station portal.'
         : 'You’re receiving this because you signed up at Lanework.'
-  return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "https://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+  return pinColors(`<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "https://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="https://www.w3.org/1999/xhtml" lang="en">
 <head>
   <meta charset="utf-8">
@@ -147,7 +179,7 @@ function shell(opts: {
     </td></tr>
   </table>
 </body>
-</html>`.trim()
+</html>`.trim())
 }
 
 export function gatedDownloadHtml(data: { name: string; contentTitle: string; contentTypeLabel: string; downloadUrl: string; resourceUrl: string }): string {
