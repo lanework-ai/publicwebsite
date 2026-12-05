@@ -33,10 +33,9 @@ export function PortalPage({ children, footerNote }: { children: ReactNode; foot
     <>
       <header className="lhs-head">
         <div className="lhs-wrap">
-          <a className="lhs-brand" href="/linehaulstation/shortlist">
-            <LaneMark />
-            <b>Linehaul Station</b>
-            <span>by Lanework</span>
+          <a className="lhs-brand" href="/linehaulstation/shortlist" aria-label="Lanework, Linehaul Station home">
+            <LaneMark size={34} />
+            <span className="lhs-word" aria-hidden="true">LANEWORK</span>
           </a>
         </div>
       </header>
