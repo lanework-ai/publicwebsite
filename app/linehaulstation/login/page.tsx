@@ -39,7 +39,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <form method="post" action="/linehaulstation/api/auth/login" noValidate={false}>
             <div className="lhs-field">
               <label htmlFor="email">Email</label>
-              <input className="lhs-input" id="email" name="email" type="email" autoComplete="email" required autoFocus />
+              <input className="lhs-input" id="email" name="email" type="email" autoComplete="email" required autoFocus aria-describedby="email-hint" />
+              <span className="lhs-hint" id="email-hint">Use the email address your invitation was sent to.</span>
             </div>
             <div className="lhs-field">
               <label htmlFor="password">Password</label>
