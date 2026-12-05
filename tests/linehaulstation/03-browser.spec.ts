@@ -136,7 +136,11 @@ for (const width of [390, 1280]) {
           expect(overflow, `${name} horizontal overflow`).toBeLessThanOrEqual(1)
           if (name === 'shortlist') {
             await expect(page.getByRole('button', { name: 'Export notes (CSV)' })).toBeVisible()
+            // Sign out lives in the account menu, which opens and closes on Escape.
+            await page.locator('#acctMenu summary').click()
             await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+            await page.keyboard.press('Escape')
+            await expect(page.getByRole('button', { name: 'Sign out' })).toBeHidden()
             await page.locator('#tbody tr[data-idx]').first().click()
             await expect(page.locator('#pNotes')).toBeVisible()
             await page.waitForTimeout(700) // let the panel finish sliding in
@@ -222,3 +226,47 @@ test('efficiency: requests and bytes for a typical visit', async ({ browser }) =
   expect(reqs.filter((r) => !r.url.startsWith('/linehaulstation'))).toEqual([])
   await ctx.close()
 })
+
+// The header: one tidy main row at every width, aligned with the content and footer,
+// with the section in view underlined.
+for (const width of [768, 1024, 1333, 1440, 1920]) {
+  for (const theme of ['dark', 'light'] as const) {
+    test(`header is compact and aligned at ${width}px, ${theme} theme`, async ({ browser }) => {
+      const ctx = await browser.newContext({ storageState: storage, viewport: { width, height: 900 } })
+      await ctx.addInitScript((t) => localStorage.setItem('lw-theme', t as string), theme)
+      const page = await ctx.newPage()
+      await page.goto('/linehaulstation/shortlist')
+      await expect(page.locator('#tbody tr[data-idx]').first()).toBeVisible()
+
+      const row = await page.locator('#siteHead .nav').boundingBox()
+      expect(row!.height, 'main header row height').toBeLessThanOrEqual(72)
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect(overflow).toBeLessThanOrEqual(1)
+
+      const brand = await page.locator('#siteHead .brand').boundingBox()
+      const h1 = await page.locator('#overview h1').boundingBox()
+      const foot = await page.locator('.foot .foot-brand').boundingBox()
+      expect(Math.abs(brand!.x - h1!.x), 'brand and content line up').toBeLessThanOrEqual(1)
+      expect(Math.abs(foot!.x - h1!.x), 'footer and content line up').toBeLessThanOrEqual(1)
+      const exp = await page.getByRole('button', { name: 'Export notes (CSV)' }).boundingBox()
+      expect(exp!.y + exp!.height, 'export sits in the main row').toBeLessThanOrEqual(row!.y + row!.height + 1)
+
+      if (width >= 900) {
+        await expect(page.locator('.nav-links a[href="#overview"]')).toHaveAttribute('aria-current', 'true')
+        await page.locator('#review').scrollIntoViewIfNeeded()
+        await page.evaluate(() => document.getElementById('review')!.scrollIntoView())
+        await expect(page.locator('.nav-links a[href="#review"]')).toHaveAttribute('aria-current', 'true')
+        await expect(page.locator('.nav-links a[href="#overview"]')).not.toHaveAttribute('aria-current', 'true')
+      } else {
+        await expect(page.locator('.secnav')).toBeHidden()
+        await expect(page.locator('#sectionsMenu summary')).toBeVisible()
+      }
+      await page.locator('#acctMenu summary').click()
+      await expect(page.locator('#who')).toContainText('Signed in as')
+      await page.mouse.click(5, 600)
+      await expect(page.getByRole('button', { name: 'Sign out' })).toBeHidden()
+      await page.screenshot({ path: `${SHOTS}/header-${width}-${theme}.png` })
+      await ctx.close()
+    })
+  }
+}
