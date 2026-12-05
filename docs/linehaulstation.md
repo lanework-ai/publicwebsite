@@ -21,7 +21,7 @@ invisible to every other organization. Usage is recorded openly, behind the logi
 | JSON APIs used by the page | `app/linehaulstation/api/*` |
 | Sessions, passwords, invites, seeding, tracking | `lib/linehaulstation/*` |
 | Terms of Use and Privacy Notice (drafts) | `lib/linehaulstation/legal/TERMS.md`, `PRIVACY.md` |
-| Admin | `app/admin/linehaulstation/*` |
+| Admin | `app/admin/linehaulstation/*`; usage analytics at `app/admin/analytics/linehaulstation/page.tsx` |
 | Emails (invite, sign-in alert, digest) | bottom of `lib/labs-email.ts` |
 | Daily digest and housekeeping | `app/api/cron/linehaulstation-digest/route.ts`, called by `netlify/functions/drip-tick.mts` |
 | Database tables | Postgres schema `linehaulstation`, created by `prisma/manual-migrations/006_linehaulstation.sql` |
@@ -99,6 +99,23 @@ in one batch when the tab is hidden or closed, and otherwise at most every 5 min
 
 PostHog is **not** used on the portal, and session replay is not involved.
 
+### Usage analytics
+
+**/admin/analytics/linehaulstation** (behind the `/admin` password) reads those two
+tables and shows usage over the last 7, 30 or 90 Chicago days:
+
+- **Scope:** All clients (the default), one client organization, Lanework, or
+  Everyone. Anyone with an `@lanework.ai` address counts as **Lanework**, whichever
+  organization their account is in, so our own use never inflates a client's numbers.
+  The domain is `STAFF_EMAIL_DOMAIN` in `lib/linehaulstation/config.ts`.
+- **By organization** and **People** tables, with each person's name opening their own
+  view: their numbers, the carriers they opened, their filters and searches, and their
+  latest actions.
+- Carrier names come from the stored dataset, not from what the browser sent.
+
+The queries are in `lib/linehaulstation/analytics.ts`. They only run when an admin
+opens the page.
+
 ## Emails
 
 All emails use the Lanework template in `lib/labs-email.ts`, sent from
@@ -160,6 +177,7 @@ They cover:
 - terms re-acceptance
 - deactivation
 - the digest
+- the usage analytics page (scopes, Lanework grouping, window edges, drill-down)
 - CSP errors in a real browser
 - layouts at 390 and 1280 px, in both themes, at 200% text size
 

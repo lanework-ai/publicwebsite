@@ -78,7 +78,23 @@ export function StatCards({ totals, rangeLabel }: { totals: Totals; rangeLabel: 
   )
 }
 
-export function RangeToggle({ active }: { active: RangeKey }) {
+export function RangeToggle({
+  active,
+  basePath = '/admin/analytics',
+  query = {},
+}: {
+  active: RangeKey
+  /** Page the toggle links to. Defaults to the main analytics page. */
+  basePath?: string
+  /** Other query params to keep when the range changes. */
+  query?: Record<string, string | undefined>
+}) {
+  const hrefFor = (r: RangeKey) => {
+    const q = new URLSearchParams()
+    for (const [k, v] of Object.entries(query)) if (v) q.set(k, v)
+    q.set('range', r)
+    return `${basePath}?${q.toString()}`
+  }
   return (
     <div
       style={{
@@ -91,7 +107,7 @@ export function RangeToggle({ active }: { active: RangeKey }) {
       {RANGE_KEYS.map((r) => (
         <a
           key={r}
-          href={`/admin/analytics?range=${r}`}
+          href={hrefFor(r)}
           aria-current={r === active ? 'page' : undefined}
           style={{
             fontFamily: 'var(--font-mono)',
@@ -111,7 +127,47 @@ export function RangeToggle({ active }: { active: RangeKey }) {
 }
 
 /** Area + line chart for the pageviews timeseries. Pure SVG, viewBox-scaled. */
-export function AreaLineChart({ data }: { data: TimeseriesPoint[] }) {
+/** Generic headline cards: a label, a big value and a small note under it. */
+export function StatGrid({
+  cards,
+  min = '150px',
+}: {
+  cards: { label: string; value: React.ReactNode; note?: string }[]
+  /** Narrowest a card may get before the row wraps (any CSS length). */
+  min?: string
+}) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${min}), 1fr))`, gap: 16 }}>
+      {cards.map((c) => (
+        <div key={c.label} style={PANEL}>
+          <div className="ll-label" style={{ fontSize: 12 }}>{c.label}</div>
+          <div
+            style={{
+              fontSize: 'var(--text-stat)',
+              fontWeight: 500,
+              letterSpacing: 'var(--tracking-tight)',
+              margin: '10px 0 4px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {c.value}
+          </div>
+          {c.note ? <div style={{ fontSize: 12, color: 'var(--lw-dim)' }}>{c.note}</div> : null}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function AreaLineChart({
+  data,
+  title = 'Pageviews over time',
+  empty = 'No pageviews in this window yet.',
+}: {
+  data: TimeseriesPoint[]
+  title?: string
+  empty?: string
+}) {
   const W = 760
   const H = 220
   const pad = { top: 16, right: 12, bottom: 26, left: 12 }
@@ -120,8 +176,8 @@ export function AreaLineChart({ data }: { data: TimeseriesPoint[] }) {
 
   if (data.length === 0) {
     return (
-      <Panel title="Pageviews over time">
-        <p style={EMPTY}>No pageviews in this window yet.</p>
+      <Panel title={title}>
+        <p style={EMPTY}>{empty}</p>
       </Panel>
     )
   }
@@ -141,8 +197,8 @@ export function AreaLineChart({ data }: { data: TimeseriesPoint[] }) {
   const last = data[data.length - 1]?.day ?? ''
 
   return (
-    <Panel title="Pageviews over time">
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto' }} role="img" aria-label="Pageviews over time">
+    <Panel title={title}>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto' }} role="img" aria-label={title}>
         <defs>
           <linearGradient id="ph-area" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--lw-accent-soft)" stopOpacity="0.32" />
