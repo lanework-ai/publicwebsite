@@ -29,8 +29,10 @@ station (`orgs.station`, migration `007_station_key.sql`).
   so both stations run the same code.
 - A session only counts at its own station; a person signing in at the other station gets
   the usual "Email or password is incorrect"; an invite link only works at its station.
-- An email address belongs to one person at one station. Staff who need accounts at both
-  use a plus address (for example `name+sdh@lanework.ai`); it still counts as Lanework.
+- An email address can have one account at each station (migration
+  `008_email_per_station.sql`): two separate accounts, with their own password, sessions,
+  terms acceptance and usage. Within a station an email belongs to one organization.
+  Failed sign-in attempts are counted per email address across both stations.
 - Admin and analytics take `?station=securedrophook`; without it they show West Memphis,
   at the same addresses as before. Data upload, organizations and invites are per station.
 - The daily digest sends one email per station that had activity (one claim per day).
@@ -56,7 +58,7 @@ constraints in a new migration.
 | Admin | `app/admin/linehaulstation/*`; usage analytics at `app/admin/analytics/linehaulstation/page.tsx` |
 | Emails (invite, sign-in alert, digest) | bottom of `lib/labs-email.ts` |
 | Daily digest and housekeeping | `app/api/cron/linehaulstation-digest/route.ts`, called by `netlify/functions/drip-tick.mts` |
-| Database tables | Postgres schema `linehaulstation`, created by `prisma/manual-migrations/006_linehaulstation.sql`; stations added by `007_station_key.sql` |
+| Database tables | Postgres schema `linehaulstation`, created by `prisma/manual-migrations/006_linehaulstation.sql`; stations added by `007_station_key.sql`, one account per station per email by `008_email_per_station.sql` |
 | Tests | `tests/linehaulstation/` (Playwright, run locally) |
 
 ## First-time setup
@@ -174,6 +176,7 @@ the logo from `public/email/lanework-logo.png`.
 # Postgres 16 running locally, then:
 node prisma/manual-migrations/run-migration.mjs prisma/manual-migrations/006_linehaulstation.sql
 node prisma/manual-migrations/run-migration.mjs prisma/manual-migrations/007_station_key.sql
+node prisma/manual-migrations/run-migration.mjs prisma/manual-migrations/008_email_per_station.sql
 ```
 
 The tests wipe the portal tables, so `tests/linehaulstation/helpers.ts` refuses any
