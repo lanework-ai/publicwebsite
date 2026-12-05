@@ -41,3 +41,9 @@ export function cookieSecure(): boolean {
 }
 
 export const MAX_NOTE_CHARS = 5000
+
+/**
+ * Usage analytics count anyone with an address at this domain as "Lanework",
+ * whichever organization they sit in, so our own use never inflates a client's numbers.
+ */
+export const STAFF_EMAIL_DOMAIN = 'lanework.ai'

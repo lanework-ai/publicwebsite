@@ -38,6 +38,9 @@ export default async function StationAdmin({ searchParams }: { searchParams: Pro
             Client portal at <a href="/linehaulstation/login">/linehaulstation</a>. Current documents: Terms of Use v{TERMS.version}, Privacy Notice v
             {PRIVACY.version}. Raise a version in <code>lib/linehaulstation/legal/</code> and everyone accepts again on their next visit.
           </p>
+          <p style={{ ...P, marginTop: 10 }}>
+            <a href="/admin/analytics/linehaulstation">Usage analytics →</a> by organization and by person, over 7, 30 or 90 days.
+          </p>
         </header>
 
         <div style={{ display: 'grid', gap: 16 }}>
@@ -108,6 +111,10 @@ export default async function StationAdmin({ searchParams }: { searchParams: Pro
                   <b style={{ fontWeight: 500, color: 'var(--lw-fg)' }}>{u.name}</b>
                   <br />
                   <span style={{ color: 'var(--lw-dim)', fontSize: 13 }}>{u.email}</span>
+                  <span style={{ fontSize: 13 }}>
+                    {' · '}
+                    <a href={`/admin/analytics/linehaulstation?user=${u.id}`}>Usage</a>
+                  </span>
                   {!u.active ? <span style={{ color: '#e2706a', fontSize: 13 }}> · deactivated</span> : null}
                   {u.active && !u.hasPassword ? (
                     <span style={{ color: 'var(--lw-faint)', fontSize: 13 }}>

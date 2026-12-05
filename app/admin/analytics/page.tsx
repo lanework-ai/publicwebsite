@@ -148,6 +148,12 @@ export default async function AdminAnalytics({
             <h1 style={{ fontSize: 'var(--text-h2)', fontWeight: 500, letterSpacing: 'var(--tracking-tight)', margin: 0 }}>
               Analytics
             </h1>
+            <p style={{ fontSize: 14, color: 'var(--lw-dim)', margin: '8px 0 0' }}>
+              Public site, from PostHog. The client portal has its own:{' '}
+              <Link href="/admin/analytics/linehaulstation" style={{ color: 'var(--lw-accent-soft)' }}>
+                Linehaul Station usage →
+              </Link>
+            </p>
           </div>
           <RangeToggle active={range} />
         </header>
