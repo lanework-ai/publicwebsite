@@ -1,16 +1,14 @@
 ---
 title: Terms of Use
-version: 1.0
-effective: "[Month DD, 2026]"
+version: 1.1
+effective: "December 5, 2026"
 ---
-
-> **DRAFT for legal review.** Replace every [bracketed] item and have counsel approve these terms before any client is invited.
 
 # Secure Drop Hook portal: Terms of Use
 
-**Effective [Month DD, 2026] · Version 1.0**
+**Effective December 5, 2026 · Version 1.1**
 
-These terms cover your use of the Secure Drop Hook portal at lanework.ai/securedrophook (the "Portal"). [Lanework legal entity name] ("Lanework", "we", "us") runs the Portal. By setting your password, signing in, or using the Portal, you agree to these terms on behalf of yourself and the organization that invited you ("your organization"). If you do not agree, do not use the Portal.
+These terms cover your use of the Secure Drop Hook portal at lanework.ai/securedrophook (the "Portal"). Lanework LLC ("Lanework", "we", "us") runs the Portal. By setting your password, signing in, or using the Portal, you agree to these terms on behalf of yourself and the organization that invited you ("your organization"). If you do not agree, do not use the Portal.
 
 ## 1. What the Portal is
 
@@ -26,7 +24,7 @@ The Portal is an early preview, provided for evaluation.
 ## 2. Who may use it
 
 - Only people we invite may use the Portal.
-- Each account is for one named person. Do not share your password or sign-in link.
+- Each account is for one named person. Do not share your password or your invite link.
 - You are responsible for activity on your account. Tell us right away at research@lanework.ai if you think someone else has used it.
 - We may suspend or close an account at any time, for example if these terms are not followed or when the evaluation ends.
 
@@ -74,7 +72,7 @@ The Portal shows business contact details for carriers. If you contact a carrier
 
 ## 8. How we record use of the Portal
 
-We record how the Portal is used, for example sign-ins, pages and sections viewed, carriers opened, filters used, and notes added. We use this to:
+We record how the Portal is used, for example sign-ins, pages and sections viewed, carriers opened, searches and filters used, and notes added. We use this to:
 
 - support you
 - understand how the shortlist is used
@@ -98,19 +96,19 @@ As far as the law allows, Lanework is not liable for:
 - any lost profits, revenue, or data, or
 - any decision to hire, or not hire, a carrier.
 
-Lanework's total liability for any claim relating to the Portal will not be more than [one hundred U.S. dollars (US$100)] [or: the fees you paid for the Portal in the 12 months before the claim].
+Lanework's total liability for any claim relating to the Portal will not be more than one hundred U.S. dollars (US$100).
 
 ## 12. Ending access
 
-You may stop using the Portal at any time. We may change, suspend, or end the Portal or your access at any time. When access ends, Sections 4, 5, 9, 10, 11 and 14 still apply.
+You may stop using the Portal at any time. We may change, suspend, or end the Portal or your access at any time. When access ends, Sections 4, 5, 6, 7, 9, 10, 11, 14 and 15 still apply.
 
 ## 13. Changes to these terms
 
-We may update these terms. If we make a material change, we will ask you to accept the new version the next time you sign in. If you continue to use the Portal after that, you accept the updated terms.
+We may update these terms. If we make a material change, we will ask you to accept the new version the next time you sign in or open the Portal. You cannot keep using the Portal without accepting it.
 
 ## 14. Governing law
 
-These terms are governed by the laws of [State], without regard to its conflict-of-laws rules. Disputes will be decided in the state or federal courts located in [County, State].
+These terms are governed by the laws of the State of Ohio, without regard to its conflict-of-laws rules. Disputes will be decided in the state or federal courts located in Franklin County, Ohio.
 
 ## 15. Entire agreement
 
@@ -118,4 +116,4 @@ These terms, and any written agreement between Lanework and your organization, a
 
 ## 16. Contact
 
-[Lanework legal entity name] · [Mailing address] · research@lanework.ai
+Lanework LLC · Columbus, Ohio · research@lanework.ai

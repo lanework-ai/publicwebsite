@@ -73,21 +73,14 @@ export async function inviteUser(_: ActionResult | null, form: FormData): Promis
   }
   const org = await prisma.stationOrg.findUnique({ where: { id: orgId } })
   if (!org) return { ok: false, message: 'That organization no longer exists.' }
-  // One email address belongs to one person at one station.
-  const existing = await prisma.stationUser.findUnique({ where: { email }, include: { org: true } })
+  // An email address can have one account at each station, in one organization there.
+  const existing = await prisma.stationUser.findUnique({ where: { email_station: { email, station: org.station } } })
   if (existing && existing.orgId !== orgId) {
-    if (existing.org.station !== org.station) {
-      const other = stationOf(existing.org.station)?.name ?? existing.org.station
-      return {
-        ok: false,
-        message: `${email} already has a ${other} account. An email address can only be used at one station; for a second account use another address (for example name+${org.station === 'securedrophook' ? 'sdh' : 'lhs'}@…).`,
-      }
-    }
-    return { ok: false, message: `${email} already belongs to another organization.` }
+    return { ok: false, message: `${email} already belongs to another organization at this station.` }
   }
   const user = existing
     ? await prisma.stationUser.update({ where: { id: existing.id }, data: { name, active: true } })
-    : await prisma.stationUser.create({ data: { orgId, name, email } })
+    : await prisma.stationUser.create({ data: { orgId, name, email, station: org.station } })
   return sendInvite(user.id)
 }
 

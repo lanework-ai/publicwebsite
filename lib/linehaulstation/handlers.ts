@@ -46,10 +46,13 @@ export function loginPOST(s: StationConfig): Handler {
     ])
     if (ipFails >= MAX_FAILS_PER_IP || Number(acct[0]?.fails ?? 0) >= MAX_FAILS_PER_ACCOUNT) return back('locked')
 
-    const user = await prisma.stationUser.findUnique({ where: { email }, include: { org: { select: { name: true, station: true } } } })
-    // verifyPassword does the same work for an unknown or deactivated account, or one
-    // that belongs to another station, so the response time doesn't reveal which
-    // emails have accounts, or where.
+    // One email can have an account at each station; this is the one for this station.
+    const user = await prisma.stationUser.findUnique({
+      where: { email_station: { email, station: s.key } },
+      include: { org: { select: { name: true, station: true } } },
+    })
+    // verifyPassword does the same work for an unknown or deactivated account, so the
+    // response time doesn't reveal which emails have accounts, or where.
     const here = !!user && user.active && user.org.station === s.key
     const ok = await verifyPassword(password, here ? user.passwordHash : null)
     await prisma.stationLoginAttempt.create({ data: { ipHash, email, success: ok } })

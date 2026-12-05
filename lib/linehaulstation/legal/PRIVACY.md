@@ -1,16 +1,14 @@
 ---
 title: Privacy Notice
-version: 1.0
-effective: "[Month DD, 2026]"
+version: 1.1
+effective: "December 5, 2026"
 ---
-
-> **DRAFT for legal review.** Replace every [bracketed] item, confirm the service providers listed match what is actually deployed, and have counsel approve this notice before any client is invited.
 
 # Linehaul Station portal: Privacy Notice
 
-**Effective [Month DD, 2026] · Version 1.0**
+**Effective December 5, 2026 · Version 1.1**
 
-This notice explains what [Lanework legal entity name] ("Lanework", "we") collects when you use the Linehaul Station portal at lanework.ai/linehaulstation, and how we use it.
+This notice explains what Lanework LLC ("Lanework", "we") collects when you use the Linehaul Station portal at lanework.ai/linehaulstation, and how we use it.
 
 ## What we collect
 
@@ -19,12 +17,15 @@ This notice explains what [Lanework legal entity name] ("Lanework", "we") collec
   - sign-ins and sign-outs
   - pages and sections viewed
   - carriers opened
-  - filters and sorting used
+  - searches you type, and filters and sorting used
   - notes added, edited or deleted
   - status changes and exports
   - text-size and theme settings
   - roughly how long the page is in active use
-- **Technical information:** IP address, browser and device type, and timestamps.
+- **Technical information:**
+  - When you accept these terms, we record your IP address, browser details and the time, as a record of your agreement.
+  - Sign-in attempts are recorded with a one-way hash of your IP address, kept for one day, to block password guessing.
+  - Our hosting and network providers keep standard request logs, which include IP addresses.
 - **Your notes and statuses:** what you and your teammates enter on the Portal.
 
 **Session recording:** We do not record your screen or keystrokes.
@@ -35,6 +36,7 @@ This notice explains what [Lanework legal entity name] ("Lanework", "we") collec
 - to save and share your organization's notes and statuses
 - to understand how the shortlist is used, so we can support you and improve the service
 - to send you service emails, such as invitations
+- to let our team know when you first sign in each day, and to send our team a daily summary of how the Portal was used
 
 We do not sell your information, and we do not use it for advertising.
 
@@ -65,8 +67,8 @@ Carrier names and business contact details come largely from public federal reco
 
 ## How long we keep it
 
-- **Account and usage information:** while your organization has access, then for up to [12 months] after access ends, unless we must keep it longer by law.
-- **Notes:** until your organization asks us to delete them, or [12 months] after access ends.
+- **Account and usage information:** while your organization has access, then for up to 24 months after access ends, unless we must keep it longer by law.
+- **Notes:** until your organization asks us to delete them, or 24 months after access ends.
 
 ## Your choices
 
@@ -78,8 +80,8 @@ We use encrypted connections, hashed passwords, access controls, and sign-in rat
 
 ## Changes
 
-If we change this notice in a material way, we will ask you to review it the next time you sign in.
+If we change this notice in a material way, we will ask you to review and accept it the next time you sign in or open the Portal.
 
 ## Contact
 
-[Lanework legal entity name] · [Mailing address] · research@lanework.ai
+Lanework LLC · Columbus, Ohio · research@lanework.ai

@@ -161,33 +161,71 @@ test('one browser can hold both sessions; signing out of one leaves the other', 
   await ctx.close()
 })
 
-test('admin: an email can belong to one station only', async () => {
+test('the same email can have an account at each station, with its own password and session', async ({ browser }) => {
+  const SDH_PASSWORD = 'kingman second password'
+  const link = await invite(admin, K_ORG, w1.name, w1.email, SDH)
+  expect(link).toMatch(/^\/securedrophook\/invite\//)
+  const ctx = await browser.newContext()
+  const page = await ctx.newPage()
+  await completeInvite(page, link, SDH_PASSWORD, SDH)
+
+  const rows = await db<{ station: string; org: string }>(
+    `SELECT u.station, o.name AS org FROM linehaulstation.users u JOIN linehaulstation.orgs o ON o.id = u.org_id WHERE u.email = $1 ORDER BY u.station`,
+    [w1.email],
+  )
+  expect(rows).toEqual([
+    { station: 'linehaulstation', org: W_ORG },
+    { station: 'securedrophook', org: K_ORG },
+  ])
+
+  // Each account has its own password: the other station's password does not open it.
+  const fresh = await browser.newContext()
+  const p2 = await fresh.newPage()
+  await signIn(p2, w1.email, PASSWORD, SDH)
+  await expect(p2).toHaveURL(/\/securedrophook\/login\?error=invalid$/)
+  await signIn(p2, w1.email, SDH_PASSWORD, WM)
+  await expect(p2).toHaveURL(/\/linehaulstation\/login\?error=invalid$/)
+
+  // With the right passwords, one browser holds both accounts, each in its own organization.
+  await signIn(p2, w1.email, SDH_PASSWORD, SDH)
+  await p2.waitForURL('**/securedrophook/shortlist')
+  await signIn(p2, w1.email, PASSWORD, WM)
+  await p2.waitForURL('**/linehaulstation/shortlist')
+  expect((await pageApi(p2, '/me', 'GET', undefined, SDH)).json.org).toBe(K_ORG)
+  expect((await pageApi(p2, '/me', 'GET', undefined, WM)).json.org).toBe(W_ORG)
+  await fresh.close()
+  await ctx.close()
+})
+
+test('admin: within one station an email still belongs to one organization', async () => {
+  const other = 'Second Kingman client (test)'
+  await createOrg(admin, other, SDH)
   await admin.goto(SDH.admin)
-  await admin.getByLabel('Organization', { exact: true }).selectOption({ label: K_ORG })
-  await admin.getByLabel('Full name').fill(w1.name)
-  await admin.getByLabel('Email').fill(w1.email)
+  await admin.getByLabel('Organization', { exact: true }).selectOption({ label: other })
+  await admin.getByLabel('Full name').fill(k1.name)
+  await admin.getByLabel('Email').fill(k1.email)
   await admin.getByRole('button', { name: 'Send invite', exact: true }).click()
-  await expect(admin.getByText(`${w1.email} already has a Linehaul Station account.`, { exact: false })).toBeVisible()
+  await expect(admin.getByText(`${k1.email} already belongs to another organization at this station.`)).toBeVisible()
 })
 
 test('admin pages and analytics show one station at a time; West Memphis stays the default', async () => {
   await admin.goto('/admin/linehaulstation')
   await expect(admin.getByRole('heading', { name: 'Linehaul Station', level: 1 })).toBeVisible()
-  await expect(admin.getByRole('link', { name: W_ORG })).toBeVisible()
-  await expect(admin.getByRole('link', { name: K_ORG })).toHaveCount(0)
+  await expect(admin.getByRole('link', { name: W_ORG, exact: true })).toBeVisible()
+  await expect(admin.getByRole('link', { name: K_ORG, exact: true })).toHaveCount(0)
 
   await admin.goto(SDH.admin)
-  await expect(admin.getByRole('link', { name: K_ORG })).toBeVisible()
-  await expect(admin.getByRole('link', { name: W_ORG })).toHaveCount(0)
+  await expect(admin.getByRole('link', { name: K_ORG, exact: true })).toBeVisible()
+  await expect(admin.getByRole('link', { name: W_ORG, exact: true })).toHaveCount(0)
 
   const whose = (p: Page) => p.getByRole('navigation', { name: 'Whose usage' })
   await admin.goto('/admin/analytics/linehaulstation?scope=all')
   await expect(admin.getByRole('heading', { name: 'Linehaul Station usage' })).toBeVisible()
-  await expect(whose(admin).getByRole('link', { name: W_ORG })).toBeVisible()
-  await expect(whose(admin).getByRole('link', { name: K_ORG })).toHaveCount(0)
+  await expect(whose(admin).getByRole('link', { name: W_ORG, exact: true })).toBeVisible()
+  await expect(whose(admin).getByRole('link', { name: K_ORG, exact: true })).toHaveCount(0)
 
   await admin.goto('/admin/analytics/linehaulstation?station=securedrophook&scope=all')
   await expect(admin.getByRole('heading', { name: 'Secure Drop Hook usage' })).toBeVisible()
-  await expect(whose(admin).getByRole('link', { name: K_ORG })).toBeVisible()
-  await expect(whose(admin).getByRole('link', { name: W_ORG })).toHaveCount(0)
+  await expect(whose(admin).getByRole('link', { name: K_ORG, exact: true })).toBeVisible()
+  await expect(whose(admin).getByRole('link', { name: W_ORG, exact: true })).toHaveCount(0)
 })

@@ -91,7 +91,7 @@ test('invite: the checkbox is required, and opening the link twice does not burn
     [people.a1.email],
   )
   expect(acc).toHaveLength(1)
-  expect(acc[0].terms_version).toBe('1.0')
+  expect(acc[0].terms_version).toBe('1.1')
 })
 
 test('invite: a used link is rejected', async ({ page }) => {
@@ -330,7 +330,7 @@ test('admin: deactivating someone signs them out at their next request', async (
 test('admin: activity table and organization view show the work', async () => {
   await admin.goto('/admin/linehaulstation')
   const row = admin.locator('tr', { hasText: people.a1.email })
-  await expect(row).toContainText('Terms v1.0, Privacy v1.0')
+  await expect(row).toContainText('Terms v1.1, Privacy v1.1')
   await expect(admin.locator('tr', { hasText: people.a2.email })).toContainText('Old version')
   await admin.getByRole('link', { name: A }).click()
   await expect(admin.getByText('trial booked for January 12')).toBeVisible()
