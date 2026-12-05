@@ -96,10 +96,13 @@ function pinColors(html: string): string {
     if (c) { fg.add(c); classes.push(`lwc-${c}`) }
     if (b) { bg.add(b); classes.push(`lwb-${b}`) }
     if (!classes.length) return tag
-    const withClass = /\sclass="([^"]*)"/.test(attrs)
-      ? attrs.replace(/\sclass="([^"]*)"/, (_m: string, v: string) => ` class="${v} ${classes.join(' ')}"`)
-      : `${attrs} class="${classes.join(' ')}"`
-    return `<${name}${withClass}>`
+    // Keep a self-closing slash (<img ... />) at the very end of the tag.
+    const selfClosing = /\s*\/$/.test(attrs)
+    const base = selfClosing ? attrs.replace(/\s*\/$/, '') : attrs
+    const withClass = /\sclass="([^"]*)"/.test(base)
+      ? base.replace(/\sclass="([^"]*)"/, (_m: string, v: string) => ` class="${v} ${classes.join(' ')}"`)
+      : `${base} class="${classes.join(' ')}"`
+    return `<${name}${withClass}${selfClosing ? ' /' : ''}>`
   })
   const rules = [
     ...[...fg].map((h) => `[data-ogsc] .lwc-${h}, .lwc-${h}[data-ogsc] { color:#${h} !important; }`),
@@ -756,9 +759,9 @@ export type DigestPerson = {
 }
 
 export function renderStationDigest(d: { day: string; people: DigestPerson[]; adminUrl: string }): StationEmail & { to: '' } {
-  const cell = 'padding:8px 10px 8px 0;border-bottom:1px solid ${LINE};font-family:' + FONT + ';font-size:14px;color:${FG2};'
-  const num = cell + 'text-align:right;'
-  const head = 'padding:0 10px 6px 0;border-bottom:1px solid #2e3035;font-family:' + FONT + ';font-size:12px;color:${FAINT};text-transform:uppercase;letter-spacing:.04em;'
+  const cell = `padding:8px 10px 8px 0;border-bottom:1px solid ${LINE};font-family:${FONT};font-size:14px;color:${FG2};`
+  const num = `${cell}text-align:right;`
+  const head = `padding:0 10px 6px 0;border-bottom:1px solid #2e3035;font-family:${FONT};font-size:12px;color:${FAINT};text-transform:uppercase;letter-spacing:.04em;`
   const rows = d.people
     .map(
       (x) => `<tr><td style="${cell}"><strong>${esc(x.name)}</strong><br><span style="color:${FAINT};font-size:13px;">${esc(x.orgName)}</span></td>
