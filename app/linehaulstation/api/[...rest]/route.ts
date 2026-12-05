@@ -1,10 +1,9 @@
-import { json } from '@/lib/linehaulstation/http'
+import { apiNotFound } from '@/lib/linehaulstation/handlers'
 
 // Unknown portal API paths get a JSON 404. Without this, the portal's page
 // catch-all would answer them with an HTML page.
-const notFound = () => json({ error: 'not_found' }, 404)
-export const GET = notFound
-export const POST = notFound
-export const PUT = notFound
-export const PATCH = notFound
-export const DELETE = notFound
+export const GET = apiNotFound
+export const POST = apiNotFound
+export const PUT = apiNotFound
+export const PATCH = apiNotFound
+export const DELETE = apiNotFound

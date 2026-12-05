@@ -12,6 +12,38 @@ invisible to every other organization. Usage is recorded openly, behind the logi
 - Carrier data lives **only in the database**. It is never committed to git and never
   sits under `public/`.
 
+## Stations
+
+One codebase serves more than one station portal. Each station has its own address,
+session cookie, carrier data, shortlist page, legal drafts and calendar day; people,
+notes and usage are kept apart through the organization, which belongs to exactly one
+station (`orgs.station`, migration `007_station_key.sql`).
+
+| Station | Address | Cookie | Data row | Page and legal drafts | Days counted in |
+|---|---|---|---|---|---|
+| Linehaul Station (West Memphis) | `/linehaulstation` | `lw_station` | `dataset.id = 1` | `lib/linehaulstation/shortlist.html`, `legal/` | Chicago time |
+| Secure Drop Hook (Kingman) | `/securedrophook` | `lw_sdh` | `dataset.id = 2` | `lib/linehaulstation/securedrophook/` | Arizona time |
+
+- The registry is `lib/linehaulstation/stations.ts`. Route files under `app/<station>/`
+  are thin wrappers around `lib/linehaulstation/handlers.ts` and `app/_station/pages.tsx`,
+  so both stations run the same code.
+- A session only counts at its own station; a person signing in at the other station gets
+  the usual "Email or password is incorrect"; an invite link only works at its station.
+- An email address belongs to one person at one station. Staff who need accounts at both
+  use a plus address (for example `name+sdh@lanework.ai`); it still counts as Lanework.
+- Admin and analytics take `?station=securedrophook`; without it they show West Memphis,
+  at the same addresses as before. Data upload, organizations and invites are per station.
+- The daily digest sends one email per station that had activity (one claim per day).
+- The two shortlist pages are separate copies: a fix to the shared page script (notes,
+  tracking, export) must be made in both.
+
+**Adding a station:** add it to `STATION_KEYS`/`STATIONS` in `stations.ts` and to
+`paths.ts`, copy `app/securedrophook/` to `app/<new>/` and change the station name in each
+wrapper, add two literal matcher entries in `middleware.ts`, add the page and legal drafts
+under `lib/linehaulstation/<new>/` and to `bundled.ts`, add markers to
+`scripts/check-linehaulstation-bundle.mjs`, `robots.ts`, and widen the `station` CHECK
+constraints in a new migration.
+
 ## Where things are
 
 | What | Where |
@@ -24,7 +56,7 @@ invisible to every other organization. Usage is recorded openly, behind the logi
 | Admin | `app/admin/linehaulstation/*`; usage analytics at `app/admin/analytics/linehaulstation/page.tsx` |
 | Emails (invite, sign-in alert, digest) | bottom of `lib/labs-email.ts` |
 | Daily digest and housekeeping | `app/api/cron/linehaulstation-digest/route.ts`, called by `netlify/functions/drip-tick.mts` |
-| Database tables | Postgres schema `linehaulstation`, created by `prisma/manual-migrations/006_linehaulstation.sql` |
+| Database tables | Postgres schema `linehaulstation`, created by `prisma/manual-migrations/006_linehaulstation.sql`; stations added by `007_station_key.sql` |
 | Tests | `tests/linehaulstation/` (Playwright, run locally) |
 
 ## First-time setup
@@ -141,7 +173,12 @@ the logo from `public/email/lanework-logo.png`.
 ```
 # Postgres 16 running locally, then:
 node prisma/manual-migrations/run-migration.mjs prisma/manual-migrations/006_linehaulstation.sql
+node prisma/manual-migrations/run-migration.mjs prisma/manual-migrations/007_station_key.sql
 ```
+
+The tests wipe the portal tables, so `tests/linehaulstation/helpers.ts` refuses any
+`DATABASE_URL` that isn't on this machine. Keep the test settings in a separate checkout's
+`.env.local` (or export them in the shell); never point them at Supabase.
 
 `.env.local` needs at least `DATABASE_URL`, `RESEND_API_KEY` (any value),
 `ADMIN_USER`, `ADMIN_PASSWORD`, `CRON_SECRET` and `RATE_LIMIT_SALT`. Add
@@ -161,7 +198,7 @@ don't change. They are excluded from the site's `tsconfig.json`.
 ```
 cd tests/linehaulstation && npm install
 set -a && . ../../.env.local && set +a
-CARRIERS_JSON=/path/to/carriers.json npx playwright test
+CARRIERS_JSON=/path/to/carriers.json CARRIERS_JSON_SDH=/path/to/kingman/carriers.json npx playwright test
 ```
 
 They cover:
@@ -199,3 +236,18 @@ They cover:
   and 1 in Little Rock, Arkansas. The page shows "Distance not available" for them.
 - All 26 are labelled archetype B, "Far side". That is likely wrong for at least the
   Little Rock carrier (MO Watts Transportation Inc), which is about 130 miles away.
+
+### Secure Drop Hook (Kingman) data, version 1.2
+
+- Built from `Kingman_Carrier_Shortlist_v1.xlsx` (3 Nov 2026) by
+  `build_securedrophook_carriers.py`, kept outside the repo with the data. 507 carriers:
+  473 small, 34 mid. Fleets over 300 trucks are not included in this version.
+- Version 1.2 has the authority check but not the later equipment check (hazardous
+  materials, tank, flatbed, box truck) or the "already has its own Kingman yard" check.
+  So hazardous-materials-heavy carriers (for example Silvicom) and carriers with their own
+  Kingman yard (Central Trucking; one carrier is based in Kingman itself) are still listed.
+  Diamond Trucking, a fuel tanker fleet with a Kingman terminal, is pre-marked Not a fit.
+- 33 carriers have no road distance (mostly Canadian), so they show "Distance not
+  available" and sit in the far-side group.
+- The truck count (`tr`) is the carrier's live federal record count, not trucks seen in
+  inspections as on the West Memphis page; the page labels it that way.

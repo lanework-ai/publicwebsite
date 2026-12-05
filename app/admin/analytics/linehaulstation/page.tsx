@@ -3,7 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { normalizeRange, rangeToDays } from '@/lib/posthog-query'
 import { AreaLineChart, BarList, DataTable, RangeToggle, StatGrid, WidgetError } from '@/components/Analytics/charts'
 import { assertAdmin } from '@/lib/linehaulstation/admin'
-import { formatChicago } from '@/lib/linehaulstation/time'
+import { STATION_LIST, STATIONS, stationFromParam } from '@/lib/linehaulstation/stations'
+import { formatInZone } from '@/lib/linehaulstation/time'
 import {
   EVENT_LABELS,
   LANEWORK_GROUP,
@@ -73,7 +74,7 @@ function chip(href: string, label: string, active: boolean) {
 export default async function StationUsage({
   searchParams,
 }: {
-  searchParams: Promise<{ range?: string; scope?: string; user?: string }>
+  searchParams: Promise<{ range?: string; scope?: string; user?: string; station?: string }>
 }) {
   await assertAdmin()
   const params = await searchParams
@@ -81,15 +82,19 @@ export default async function StationUsage({
   const days = rangeToDays(range)
   const rangeLabel = RANGE_LABELS[range] ?? 'last 30 days'
 
-  const orgs = await prisma.stationOrg.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } })
-
   // Resolve who this page is about. Anything unknown falls back to all clients.
+  // A person's page is always shown for their own station.
   let person: PersonInfo | null = null
   let notice = ''
   if (params.user) {
     person = isUuid(params.user) ? await personInfo(params.user) : null
     if (!person) notice = 'That person was not found, so this shows all clients.'
   }
+  const st = person ? STATIONS[person.station] : stationFromParam(params.station)
+  const formatChicago = (d: Date | string | null | undefined, withTime = true) => formatInZone(d, st.timeZone, withTime)
+  const stationQuery = st.key === 'linehaulstation' ? undefined : st.key
+
+  const orgs = await prisma.stationOrg.findMany({ where: { station: st.key }, orderBy: { name: 'asc' }, select: { id: true, name: true } })
   const scopeParam = params.scope ?? 'clients'
   const org = isUuid(scopeParam) ? orgs.find((o) => o.id === scopeParam) : undefined
   const scope: Scope = person
@@ -114,8 +119,10 @@ export default async function StationUsage({
             ? 'Everyone'
             : 'All clients'
 
-  const href = (q: { scope?: string; user?: string }) => {
+  const href = (q: { scope?: string; user?: string; station?: string }) => {
     const s = new URLSearchParams()
+    const station = q.station ?? stationQuery
+    if (station && station !== 'linehaulstation' && !q.user) s.set('station', station)
     if (q.user) s.set('user', q.user)
     else if (q.scope && q.scope !== 'clients') s.set('scope', q.scope)
     if (range !== '30d') s.set('range', range)
@@ -133,18 +140,18 @@ export default async function StationUsage({
     </Link>
   )
 
-  const names = await carrierNames().catch(() => new Map<string, string>())
+  const names = await carrierNames(st).catch(() => new Map<string, string>())
 
   const [people, series, carriers, sections, filters, searches, sorts, statuses, recent] = await Promise.allSettled([
-    peopleUsage(scope, days),
-    usageTimeseries(scope, days),
-    topCarriers(scope, days, names),
-    topSections(scope, days),
-    topFilters(scope, days),
-    topSearches(scope, days),
-    topSorts(scope, days),
-    topStatuses(scope, days),
-    recentEvents(scope, days, names, scope.kind === 'user' ? 100 : 50),
+    peopleUsage(st, scope, days),
+    usageTimeseries(st, scope, days),
+    topCarriers(st, scope, days, names),
+    topSections(st, scope, days),
+    topFilters(st, scope, days),
+    topSearches(st, scope, days),
+    topSorts(st, scope, days),
+    topStatuses(st, scope, days),
+    recentEvents(st, scope, days, names, scope.kind === 'user' ? 100 : 50),
   ])
 
   const reason = (r: PromiseSettledResult<unknown>) =>
@@ -164,21 +171,27 @@ export default async function StationUsage({
             <div>
               <div className="ll-label" style={{ fontSize: 12, marginBottom: 8 }}>
                 Lanework Admin · <Link href="/admin/analytics" style={LINK}>Analytics</Link> ·{' '}
-                <Link href="/admin/linehaulstation" style={LINK}>Linehaul Station admin</Link>
+                <Link href={stationQuery ? `/admin/linehaulstation?station=${stationQuery}` : '/admin/linehaulstation'} style={LINK}>
+                  {st.name} admin
+                </Link>
               </div>
               <h1 style={{ fontSize: 'var(--text-h2)', fontWeight: 500, letterSpacing: 'var(--tracking-tight)', margin: 0 }}>
-                Linehaul Station usage
+                {st.name} usage
               </h1>
               <p style={{ ...MUTED, marginTop: 8 }}>
-                {scopeTitle}, {rangeLabel} (Chicago time)
+                {scopeTitle}, {rangeLabel} ({st.tzLabel} time)
               </p>
             </div>
             <RangeToggle
               active={range}
               basePath={PATH}
-              query={person ? { user: person.id } : { scope: scopeKey === 'clients' ? undefined : scopeKey }}
+              query={person ? { user: person.id } : { station: stationQuery, scope: scopeKey === 'clients' ? undefined : scopeKey }}
             />
           </div>
+
+          <nav aria-label="Station" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {STATION_LIST.map((x) => chip(href({ station: x.key, scope: 'clients' }), x.name, x.key === st.key))}
+          </nav>
 
           <nav aria-label="Whose usage" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {chip(href({ scope: 'clients' }), 'All clients', scope.kind === 'clients')}
@@ -354,7 +367,7 @@ export default async function StationUsage({
               title={scope.kind === 'user' ? 'Their latest actions' : 'Recent activity'}
               empty="No activity in this window yet."
               columns={[
-                { key: 'at', label: 'When (Chicago)' },
+                { key: 'at', label: `When (${st.tzLabel})` },
                 ...(scope.kind === 'user'
                   ? []
                   : [
@@ -378,7 +391,7 @@ export default async function StationUsage({
 
           <p style={{ ...MUTED, fontSize: 13, lineHeight: 1.6, maxWidth: '80ch' }}>
             From the portal&rsquo;s own usage log (no PostHog). Anyone with an @lanework.ai address counts as Lanework,
-            whichever organization their account is in. Days run midnight to midnight, Chicago time. Active time arrives in
+            whichever organization their account is in. Days run midnight to midnight, {st.tzLabel} time. Active time arrives in
             batches when a tab is hidden or closed, so the last few minutes may not show yet. Deactivating someone keeps
             their history; deleting them removes it.
           </p>

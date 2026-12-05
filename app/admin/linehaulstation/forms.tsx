@@ -32,7 +32,7 @@ function Result({ r }: { r: ActionResult | null }) {
 }
 
 /** Reads the file in the browser first, so the row-count change can be confirmed before anything is replaced. */
-export function UploadForm({ currentRows }: { currentRows: number | null }) {
+export function UploadForm({ station, currentRows }: { station: string; currentRows: number | null }) {
   const [text, setText] = useState<string | null>(null)
   const [preview, setPreview] = useState<string>('')
   const [result, setResult] = useState<ActionResult | null>(null)
@@ -67,7 +67,7 @@ export function UploadForm({ currentRows }: { currentRows: number | null }) {
           disabled={busy}
           onClick={async () => {
             setBusy(true)
-            setResult(await uploadDataset(text))
+            setResult(await uploadDataset(station, text))
             setBusy(false)
           }}
         >
@@ -79,10 +79,11 @@ export function UploadForm({ currentRows }: { currentRows: number | null }) {
   )
 }
 
-export function CreateOrgForm() {
+export function CreateOrgForm({ station }: { station: string }) {
   const [r, action, pending] = useActionState(createOrg, null)
   return (
     <form action={action}>
+      <input type="hidden" name="station" value={station} />
       <div style={row}>
         <input name="name" placeholder="Organization name, e.g. Jeff’s company" required style={{ ...input, flex: 1, minWidth: 240 }} aria-label="Organization name" />
         <button type="submit" style={btn} disabled={pending}>

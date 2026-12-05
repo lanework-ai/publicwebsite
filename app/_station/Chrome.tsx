@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
+import type { StationConfig } from '@/lib/linehaulstation/stations'
 
-// Shared header and footer for the portal's React pages. Links that leave the
-// portal are plain <a> elements (never next/link), so crossing between the portal
-// and the public site is always a full page load with that page's own headers.
+// Shared header and footer for the station portals' React pages. Links that leave
+// the portal are plain <a> elements (never next/link), so crossing between the
+// portal and the public site is always a full page load with that page's own headers.
 
 export function LaneMark({ size = 32 }: { size?: number }) {
   return (
@@ -14,26 +15,26 @@ export function LaneMark({ size = 32 }: { size?: number }) {
   )
 }
 
-export function LegalLinks() {
+export function LegalLinks({ s }: { s: StationConfig }) {
   return (
     <>
-      <a href="/linehaulstation/terms" target="_blank" rel="noopener">
+      <a href={`${s.base}/terms`} target="_blank" rel="noopener">
         Terms of Use
       </a>{' '}
       ·{' '}
-      <a href="/linehaulstation/privacy" target="_blank" rel="noopener">
+      <a href={`${s.base}/privacy`} target="_blank" rel="noopener">
         Privacy Notice
       </a>
     </>
   )
 }
 
-export function PortalPage({ children, footerNote }: { children: ReactNode; footerNote?: ReactNode }) {
+export function PortalPage({ s, children, footerNote }: { s: StationConfig; children: ReactNode; footerNote?: ReactNode }) {
   return (
     <>
       <header className="lhs-head">
         <div className="lhs-wrap">
-          <a className="lhs-brand" href="/linehaulstation/shortlist" aria-label="Lanework, Linehaul Station home">
+          <a className="lhs-brand" href={`${s.base}/shortlist`} aria-label={`Lanework, ${s.name} home`}>
             <LaneMark size={34} />
             <span className="lhs-word" aria-hidden="true">LANEWORK</span>
           </a>
@@ -46,7 +47,7 @@ export function PortalPage({ children, footerNote }: { children: ReactNode; foot
         <div className="lhs-wrap">
           <p>{footerNote}</p>
           <p>
-            <LegalLinks />
+            <LegalLinks s={s} />
           </p>
         </div>
       </footer>

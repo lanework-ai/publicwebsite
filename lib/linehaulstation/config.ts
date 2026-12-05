@@ -1,11 +1,8 @@
-// Shared constants for the Linehaul Station portal. Safe to import from middleware
-// (edge runtime): no Node APIs, no database.
+// Shared constants for the station portals. Safe to import from middleware
+// (edge runtime): no Node APIs, no database. Per-station settings (address,
+// session cookie, time zone) are in stations.ts.
 
-export const BASE = '/linehaulstation'
-export const API = `${BASE}/api`
-
-/** Session cookie. Path-scoped so it is never sent to the public site. */
-export const SESSION_COOKIE = 'lw_station'
+/** Session length. Each station's cookie is path-scoped, so it is never sent to the public site. */
 export const SESSION_DAYS = 30
 /** Sliding expiry is pushed forward at most this often, to save database writes. */
 export const SESSION_REFRESH_MS = 60 * 60 * 1000
@@ -23,14 +20,6 @@ export const STATUSES = ['none', 'to-contact', 'contacted', 'not-fit'] as const
 export type Status = (typeof STATUSES)[number]
 
 export const SUPPORT_EMAIL = 'research@lanework.ai'
-export const TIME_ZONE = 'America/Chicago'
-
-/** Pages that work without a session. Everything else under BASE needs one. */
-export const PUBLIC_PAGES = ['/login', '/invite', '/terms', '/privacy'].map((p) => BASE + p)
-
-export function isPublicPage(pathname: string): boolean {
-  return PUBLIC_PAGES.some((p) => pathname === p || pathname.startsWith(p + '/'))
-}
 
 /**
  * Session cookies are Secure in production. Local end-to-end runs of the

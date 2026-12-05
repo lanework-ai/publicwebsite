@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { BASE, SESSION_COOKIE, isPublicPage } from '@/lib/linehaulstation/config'
+import { isPublicPage, stationForPath, type StationConfig } from '@/lib/linehaulstation/stations'
 
 /**
  * Two jobs, by path:
- *   - /linehaulstation pages (not its /api): CSP nonce, private headers and a
- *     sign-in redirect for the Linehaul Station client portal (see portal() below).
+ *   - Station portal pages (/linehaulstation, /securedrophook; not their /api):
+ *     CSP nonce, private headers and a sign-in redirect (see portal() below).
  *   - /admin/*: the Basic-Auth gate described here.
  *
  * Basic-Auth gate over /admin/*, which hosts the embedded Sanity Studio.
@@ -22,11 +22,14 @@ import { BASE, SESSION_COOKIE, isPublicPage } from '@/lib/linehaulstation/config
 export const config = {
   matcher: [
     '/admin/:path*',
-    // Linehaul Station portal PAGES only. Its JSON APIs (/linehaulstation/api/*)
-    // and the whole public site never invoke middleware, which keeps edge-function
-    // requests (billed by Netlify) to the portal's rare page loads.
+    // Station portal PAGES only. Their JSON APIs (/<station>/api/*) and the whole
+    // public site never invoke middleware, which keeps edge-function requests
+    // (billed by Netlify) to the portals' rare page loads. The matcher must be
+    // literal, so each station in lib/linehaulstation/stations.ts is listed here.
     '/linehaulstation',
     '/linehaulstation/((?!api/).*)',
+    '/securedrophook',
+    '/securedrophook/((?!api/).*)',
   ],
 }
 
@@ -46,26 +49,27 @@ const UNAUTHORIZED = () =>
   })
 
 export function middleware(req: NextRequest) {
-  if (req.nextUrl.pathname === BASE || req.nextUrl.pathname.startsWith(BASE + '/')) return portal(req)
+  const station = stationForPath(req.nextUrl.pathname)
+  if (station) return portal(req, station)
   return adminGate(req)
 }
 
 /**
- * Linehaul Station portal pages: a per-request CSP nonce, private headers, and a
- * redirect to sign-in when there is no session cookie. This only checks that a
+ * Station portal pages: a per-request CSP nonce, private headers, and a redirect
+ * to sign-in when there is no session cookie. This only checks that the station's
  * cookie exists; every page and API validates the session itself against the
- * database (lib/linehaulstation/auth.ts).
+ * database, for that station (lib/linehaulstation/auth.ts).
  */
-function portal(req: NextRequest) {
+function portal(req: NextRequest, s: StationConfig) {
   const { pathname } = req.nextUrl
-  const signedIn = !!req.cookies.get(SESSION_COOKIE)?.value
+  const signedIn = !!req.cookies.get(s.cookie)?.value
 
   // The bare portal address redirects here, so it costs no function call.
-  if (pathname === BASE || pathname === BASE + '/') {
-    return NextResponse.redirect(new URL(signedIn ? `${BASE}/shortlist` : `${BASE}/login`, req.url))
+  if (pathname === s.base || pathname === s.base + '/') {
+    return NextResponse.redirect(new URL(signedIn ? `${s.base}/shortlist` : `${s.base}/login`, req.url))
   }
-  if (!signedIn && !isPublicPage(pathname)) {
-    return NextResponse.redirect(new URL(`${BASE}/login`, req.url))
+  if (!signedIn && !isPublicPage(s, pathname)) {
+    return NextResponse.redirect(new URL(`${s.base}/login`, req.url))
   }
 
   const bytes = new Uint8Array(16)

@@ -4,6 +4,7 @@ import { Suspense, useEffect } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import posthog from 'posthog-js'
 import { PostHogProvider as PHProvider } from 'posthog-js/react'
+import { isStationPath } from '@/lib/linehaulstation/paths'
 
 /**
  * PostHog client integration.
@@ -89,7 +90,7 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
   // way /admin does: PostHog stores an opt-out for the whole lanework.ai origin, which
   // would also stop tracking that browser on the public site.
   const pathname = usePathname()
-  if (pathname?.startsWith('/linehaulstation')) return <>{children}</>
+  if (isStationPath(pathname)) return <>{children}</>
   ensureInitialized()
 
   return (

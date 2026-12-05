@@ -149,9 +149,9 @@ export default async function AdminAnalytics({
               Analytics
             </h1>
             <p style={{ fontSize: 14, color: 'var(--lw-dim)', margin: '8px 0 0' }}>
-              Public site, from PostHog. The client portal has its own:{' '}
+              Public site, from PostHog. The client portals have their own:{' '}
               <Link href="/admin/analytics/linehaulstation" style={{ color: 'var(--lw-accent-soft)' }}>
-                Linehaul Station usage →
+                Station portal usage →
               </Link>
             </p>
           </div>

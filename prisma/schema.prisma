@@ -163,6 +163,8 @@ model SanitySync {
 model StationOrg {
   id        String   @id @default(uuid()) @db.Uuid
   name      String
+  /// Which station portal the organization uses (lib/linehaulstation/stations.ts). Migration 007.
+  station   String   @default("linehaulstation")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   users    StationUser[]
@@ -170,6 +172,7 @@ model StationOrg {
   statuses StationStatus[]
   events   StationEvent[]
 
+  @@index([station])
   @@map("orgs")
   @@schema("linehaulstation")
 }
@@ -244,6 +247,8 @@ model StationLoginAttempt {
 model StationTermsAcceptance {
   id             String   @id @default(uuid()) @db.Uuid
   userId         String   @map("user_id") @db.Uuid
+  /// Whose documents were accepted. Migration 007.
+  station        String   @default("linehaulstation")
   termsVersion   String   @map("terms_version")
   privacyVersion String   @map("privacy_version")
   acceptedAt     DateTime @default(now()) @map("accepted_at") @db.Timestamptz(6)
@@ -258,7 +263,10 @@ model StationTermsAcceptance {
 }
 
 model StationDataset {
+  /// 1 = West Memphis, 2 = Secure Drop Hook (stations.ts datasetId).
   id         Int      @id @default(1) @db.SmallInt
+  /// One row per station. Migration 007.
+  station    String   @unique @default("linehaulstation")
   carriers   Json
   version    String
   rowCount   Int      @map("row_count")

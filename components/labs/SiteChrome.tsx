@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
 import LabsNav from './LabsNav'
 import SectionReveal from './SectionReveal'
+import { isStationPath } from '@/lib/linehaulstation/paths'
 
 /**
  * Site chrome (nav, skip link, footer, reveal observer) for everything except
@@ -29,8 +30,8 @@ export default function SiteChrome({
 }) {
   const pathname = usePathname()
 
-  // The Linehaul Station portal has its own header and footer (app/linehaulstation).
-  if (pathname?.startsWith('/admin') || pathname?.startsWith('/linehaulstation')) return <>{children}</>
+  // The station portals have their own header and footer (app/_station).
+  if (pathname?.startsWith('/admin') || isStationPath(pathname)) return <>{children}</>
 
   return (
     <div className="ll-root">

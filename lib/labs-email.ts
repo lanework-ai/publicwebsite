@@ -700,13 +700,20 @@ export async function sendContactNotification(contact: ContactNotification) {
 }
 
 // ---------------------------------------------------------------------------
-// Linehaul Station client portal (lanework.ai/linehaulstation)
+// Station client portals (lanework.ai/linehaulstation, /securedrophook)
 // Same Lanework shell as every other email here. Client-facing mail uses the
 // `account` footer; Lanework-only notifications use `internal`. Passwords are
 // never emailed: invites carry a single-use link where the person sets their own.
 // ---------------------------------------------------------------------------
 
 export type StationEmail = { to: string; subject: string; html: string; replyTo?: string }
+
+/** The station-specific words in portal emails. */
+export type StationCopy = { name: string; shortlist: string; tzLabel: string }
+
+export function stationCopy(s: { name: string; shortlist: string; tzLabel: string }): StationCopy {
+  return { name: s.name, shortlist: s.shortlist, tzLabel: s.tzLabel }
+}
 
 const STATION_REPLY_TO = 'research@lanework.ai'
 const STATION_ALERT_TO = () => process.env.STATION_ALERT_EMAIL || ADMIN_EMAIL
@@ -718,10 +725,11 @@ const small = (html: string) =>
 const signoff = `<tr><td class="px" style="padding:22px 40px 0 40px;font-family:${FONT};font-size:16px;line-height:1.6;color:${FG2};">
       <p style="margin:0 0 2px 0;">Thanks,</p><p style="margin:0;color:${FG};">The Lanework team</p></td></tr>`
 
-export function renderStationInvite(d: { name: string; orgName: string; link: string; expiresDays: number }): StationEmail & { to: '' } {
+export function renderStationInvite(d: { station: StationCopy; name: string; orgName: string; link: string; expiresDays: number }): StationEmail & { to: '' } {
+  const st = d.station
   const body = [
     p(`Hi ${esc(firstName(d.name))},`),
-    p(`Lanework has set up an account for you on <strong>Linehaul Station</strong>, the private portal for the West Memphis carrier shortlist, as part of <strong>${esc(d.orgName)}</strong>.`),
+    p(`Lanework has set up an account for you on <strong>${esc(st.name)}</strong>, the private portal for the ${esc(st.shortlist)}, as part of <strong>${esc(d.orgName)}</strong>.`),
     p(`Use the button below to choose your password and sign in. Your notes and review statuses are shared with your team on the portal.`),
     `<tr><td align="center" style="padding:10px 40px 24px 40px;">${button('Set your password', d.link)}</td></tr>`,
     small(`This link works once and expires in ${d.expiresDays} days. Button not working? Paste this link into your browser:<br><a href="${esc(d.link)}" style="color:${LINK};word-break:break-all;">${esc(d.link)}</a>`),
@@ -730,21 +738,22 @@ export function renderStationInvite(d: { name: string; orgName: string; link: st
   ].join('\n')
   return {
     to: '',
-    subject: 'Your Linehaul Station invite from Lanework',
+    subject: `Your ${st.name} invite from Lanework`,
     replyTo: STATION_REPLY_TO,
-    html: shell({ title: 'Your Linehaul Station invite', preheader: 'Choose your password to open the West Memphis carrier shortlist.', heading: 'Welcome to Linehaul Station', body, footerVariant: 'account' }),
+    html: shell({ title: `Your ${st.name} invite`, preheader: `Choose your password to open the ${st.shortlist}.`, heading: `Welcome to ${st.name}`, body, footerVariant: 'account' }),
   }
 }
 
-export function renderStationSigninAlert(d: { name: string; orgName: string; email: string; when: string }): StationEmail & { to: '' } {
+export function renderStationSigninAlert(d: { station: StationCopy; name: string; orgName: string; email: string; when: string }): StationEmail & { to: '' } {
+  const st = d.station
   const body = [
-    p(`<strong>${esc(d.name)}</strong> at <strong>${esc(d.orgName)}</strong> just signed in to Linehaul Station.`),
-    small(`${esc(d.email)} · ${esc(d.when)} (Chicago time). This is their first sign-in today.`),
+    p(`<strong>${esc(d.name)}</strong> at <strong>${esc(d.orgName)}</strong> just signed in to ${esc(st.name)}.`),
+    small(`${esc(d.email)} · ${esc(d.when)} (${esc(st.tzLabel)} time). This is their first sign-in today.`),
   ].join('\n')
   return {
     to: '',
     subject: `${d.name} at ${d.orgName} just signed in`,
-    html: shell({ title: 'Linehaul Station sign-in', preheader: `${d.name} at ${d.orgName} just signed in.`, heading: 'Linehaul Station sign-in', body, footerVariant: 'internal' }),
+    html: shell({ title: `${st.name} sign-in`, preheader: `${d.name} at ${d.orgName} just signed in.`, heading: `${st.name} sign-in`, body, footerVariant: 'internal' }),
   }
 }
 
@@ -758,7 +767,8 @@ export type DigestPerson = {
   exports: number
 }
 
-export function renderStationDigest(d: { day: string; people: DigestPerson[]; adminUrl: string }): StationEmail & { to: '' } {
+export function renderStationDigest(d: { station: StationCopy; day: string; people: DigestPerson[]; adminUrl: string }): StationEmail & { to: '' } {
+  const st = d.station
   const cell = `padding:8px 10px 8px 0;border-bottom:1px solid ${LINE};font-family:${FONT};font-size:14px;color:${FG2};`
   const num = `${cell}text-align:right;`
   const head = `padding:0 10px 6px 0;border-bottom:1px solid #2e3035;font-family:${FONT};font-size:12px;color:${FAINT};text-transform:uppercase;letter-spacing:.04em;`
@@ -772,14 +782,14 @@ export function renderStationDigest(d: { day: string; people: DigestPerson[]; ad
       <tr><td style="${head}">Person</td><td style="${head}text-align:right;">Active min</td><td style="${head}text-align:right;">Carriers opened</td><td style="${head}text-align:right;">Notes</td><td style="${head}text-align:right;">Statuses</td><td style="${head}text-align:right;">Exports</td></tr>
       ${rows}</table></td></tr>`
   const body = [
-    p(`Client activity on Linehaul Station for <strong>${esc(d.day)}</strong> (Chicago time).`),
+    p(`Client activity on ${esc(st.name)} for <strong>${esc(d.day)}</strong> (${esc(st.tzLabel)} time).`),
     table,
     `<tr><td align="center" style="padding:4px 40px 8px 40px;">${button('Open the admin view', d.adminUrl)}</td></tr>`,
   ].join('\n')
   return {
     to: '',
-    subject: `Linehaul Station activity for ${d.day}`,
-    html: shell({ title: 'Linehaul Station daily digest', preheader: `${d.people.length} ${d.people.length === 1 ? 'person was' : 'people were'} active on ${d.day}.`, heading: 'Linehaul Station daily digest', body, footerVariant: 'internal' }),
+    subject: `${st.name} activity for ${d.day}`,
+    html: shell({ title: `${st.name} daily digest`, preheader: `${d.people.length} ${d.people.length === 1 ? 'person was' : 'people were'} active on ${d.day}.`, heading: `${st.name} daily digest`, body, footerVariant: 'internal' }),
   }
 }
 

@@ -24,7 +24,7 @@ export default function robots(): MetadataRoute.Robots {
   // Block API routes and the tokenized gated-download redirect. Paid landing
   // pages (/lp/*) are noindex via their own metadata, but keep crawlers off the
   // duplicate funnel path too. /admin/* is the Basic-Auth-gated Sanity Studio.
-  const disallow = ['/api/gated-content/download', '/api/', '/lp/', '/admin/', '/linehaulstation/']
+  const disallow = ['/api/gated-content/download', '/api/', '/lp/', '/admin/', '/linehaulstation/', '/securedrophook/']
   return {
     rules: [
       { userAgent: '*', allow: '/', disallow },

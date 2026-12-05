@@ -1,54 +1,63 @@
 import 'server-only'
 import { prisma } from '@/lib/prisma'
 import { sha256 } from './crypto'
+import type { StationConfig, StationKey } from './stations'
 
-// The carrier list (~356 KB raw, ~67 KB gzipped) lives in one database row and is
-// never in git or under /public. Warm functions keep the serialized JSON in memory,
+// Each station's carrier list (~356 KB raw, ~67 KB gzipped) lives in one database
+// row (linehaulstation.dataset, one row per station) and is never in git or under /public. Warm functions keep the serialized JSON in memory,
 // keyed by version, so a page load costs one tiny version lookup rather than pulling
 // the whole document from Supabase (free-tier egress is 5 GB a month).
 
 export type Carrier = Record<string, unknown> & { dot: string; n: string; wn?: string; wc?: string }
 
-let cache: { version: string; body: string } | null = null
+const cache = new Map<StationKey, { version: string; body: string }>()
 
-export async function datasetInfo(): Promise<{ version: string; rowCount: number; uploadedAt: Date } | null> {
+export async function datasetInfo(key: StationKey): Promise<{ version: string; rowCount: number; uploadedAt: Date } | null> {
   const row = await prisma.stationDataset.findUnique({
-    where: { id: 1 },
+    where: { station: key },
     select: { version: true, rowCount: true, uploadedAt: true },
   })
   return row
 }
 
-/** The dataset as a JSON string, from memory when the version hasn't changed. */
-export async function carriersJson(version: string): Promise<string | null> {
-  if (cache?.version === version) return cache.body
+/** The station's dataset as a JSON string, from memory when the version hasn't changed. */
+export async function carriersJson(key: StationKey, version: string): Promise<string | null> {
+  const hit = cache.get(key)
+  if (hit?.version === version) return hit.body
   const rows = await prisma.$queryRaw<{ body: string; version: string }[]>`
-    SELECT carriers::text AS body, version FROM linehaulstation.dataset WHERE id = 1`
+    SELECT carriers::text AS body, version FROM linehaulstation.dataset WHERE station = ${key}`
   if (!rows[0]) return null
-  cache = { version: rows[0].version, body: rows[0].body }
-  return cache.body
+  cache.set(key, { version: rows[0].version, body: rows[0].body })
+  return rows[0].body
 }
 
-export async function carriers(): Promise<Carrier[]> {
-  const info = await datasetInfo()
+export async function carriers(key: StationKey): Promise<Carrier[]> {
+  const info = await datasetInfo(key)
   if (!info) return []
-  const body = await carriersJson(info.version)
+  const body = await carriersJson(key, info.version)
   return body ? (JSON.parse(body) as Carrier[]) : []
 }
 
 // Fields every row must carry for the shortlist page to render it (see the
-// appendix of the starter brief for what each one means).
-const REQUIRED: Record<string, 'string' | 'number' | 'boolean'> = {
+// appendix of the starter brief for what each one means). Each station adds its
+// own corridor counts (stations.ts `dataset.numberFields`), so a file built for one
+// station fails validation at the other.
+const COMMON: Record<string, 'string' | 'number' | 'boolean'> = {
   n: 'string', dba: 'string', dot: 'string', mc: 'string', c: 'string', st: 'string', g: 'string',
   s: 'number', pp: 'number', mi: 'number', dh: 'number', ar: 'string', pu: 'number', tr: 'number',
-  dr: 'number', re: 'boolean', ci: 'number', nd: 'number', w: 'number', no: 'number', e: 'number',
-  so: 'number', ph: 'string', em: 'string', r: 'number', wc: 'string', wn: 'string',
+  dr: 'number', re: 'boolean', ci: 'number', ph: 'string', em: 'string', r: 'number', wc: 'string', wn: 'string',
 }
+
+const required = (s: StationConfig): Record<string, 'string' | 'number' | 'boolean'> => ({
+  ...COMMON,
+  ...Object.fromEntries(s.dataset.numberFields.map((f) => [f, 'number' as const])),
+})
 
 export type Validation = { ok: true; rows: Carrier[]; version: string } | { ok: false; error: string }
 
 /** Shape check, not a fixed count: a later dataset can have a different number of rows. */
-export function validateCarriers(text: string): Validation {
+export function validateCarriers(s: StationConfig, text: string): Validation {
+  const REQUIRED = required(s)
   let data: unknown
   try {
     data = JSON.parse(text)
@@ -66,6 +75,9 @@ export function validateCarriers(text: string): Validation {
         return { ok: false, error: `Row ${i + 1} (${String(row.n ?? 'unnamed')}): field "${key}" should be a ${type}.` }
       }
     }
+    if (!s.dataset.groups.includes(row.g as string)) {
+      return { ok: false, error: `Row ${i + 1} (${String(row.n ?? 'unnamed')}): fleet size group "${String(row.g)}" is not one of ${s.dataset.groups.join(', ')}. Is this file for ${s.name}?` }
+    }
     const dot = String(row.dot)
     if (!/^\d{1,10}$/.test(dot)) return { ok: false, error: `Row ${i + 1}: USDOT number "${dot}" is not a number.` }
     if (seen.has(dot)) return { ok: false, error: `USDOT number ${dot} appears more than once.` }
@@ -74,12 +86,12 @@ export function validateCarriers(text: string): Validation {
   return { ok: true, rows: data as Carrier[], version: sha256(text).slice(0, 16) }
 }
 
-export async function saveDataset(rows: Carrier[], version: string): Promise<void> {
+export async function saveDataset(s: StationConfig, rows: Carrier[], version: string): Promise<void> {
   const json = JSON.stringify(rows)
   await prisma.stationDataset.upsert({
-    where: { id: 1 },
-    create: { id: 1, carriers: JSON.parse(json), version, rowCount: rows.length },
+    where: { station: s.key },
+    create: { id: s.datasetId, station: s.key, carriers: JSON.parse(json), version, rowCount: rows.length },
     update: { carriers: JSON.parse(json), version, rowCount: rows.length, uploadedAt: new Date() },
   })
-  cache = null
+  cache.delete(s.key)
 }
