@@ -1,17 +1,20 @@
 import 'server-only'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { STAFF_EMAIL_DOMAIN, TIME_ZONE } from './config'
+import { STAFF_EMAIL_DOMAIN } from './config'
 import { carriers } from './dataset'
 import { isCurrent } from './legal'
+import { isStationKey, type StationConfig, type StationKey } from './stations'
 
 // Usage analytics for /admin/analytics/linehaulstation, read straight from the
-// portal's own tables (events, daily_active). Nothing here is tracked anew.
+// portals' own tables (events, daily_active). Nothing here is tracked anew.
+// Every query is for one station: its people (through their organization) and
+// its own calendar days.
 //
 // Every query shares two fragments, so the cards, the tables and the chart always
 // describe the same people over the same days:
 //   * scope: which people (all clients, one org, Lanework, everyone, one person)
-//   * window: the last N America/Chicago calendar days, today included
+//   * window: the last N calendar days in the station's time zone, today included
 //
 // "Lanework" is anyone with an @lanework.ai address, whichever org they are in.
 
@@ -35,7 +38,7 @@ export function isStaffEmail(email: string): boolean {
 }
 
 /** Scoped people (alias `su`) and the window start (`w.d0` date, `w.t0` timestamptz). */
-function base(scope: Scope, days: number): Prisma.Sql {
+function base(st: StationConfig, scope: Scope, days: number): Prisma.Sql {
   const staff = Prisma.sql`(u.email LIKE ${STAFF_PATTERN})`
   const where =
     scope.kind === 'clients'
@@ -52,12 +55,12 @@ function base(scope: Scope, days: number): Prisma.Sql {
     su AS (
       SELECT u.id, u.name, u.email, u.active, u.org_id, o.name AS org_name, ${staff} AS staff
       FROM linehaulstation.users u
-      JOIN linehaulstation.orgs o ON o.id = u.org_id
+      JOIN linehaulstation.orgs o ON o.id = u.org_id AND o.station = ${st.key}
       WHERE ${where}
     ),
     w AS (
-      SELECT d0, (d0::timestamp AT TIME ZONE ${TIME_ZONE}) AS t0
-      FROM (SELECT ((now() AT TIME ZONE ${TIME_ZONE})::date - ${span - 1}::int) AS d0) x
+      SELECT d0, (d0::timestamp AT TIME ZONE ${st.timeZone}) AS t0
+      FROM (SELECT ((now() AT TIME ZONE ${st.timeZone})::date - ${span - 1}::int) AS d0) x
     ),
     ev AS (
       SELECT e.user_id, e.event, e.props, e.at
@@ -105,9 +108,9 @@ export type PersonUsage = {
 }
 
 /** One row per person in scope, active or not, with their numbers for the window. */
-export async function peopleUsage(scope: Scope, days: number): Promise<PersonUsage[]> {
+export async function peopleUsage(st: StationConfig, scope: Scope, days: number): Promise<PersonUsage[]> {
   const rows = await prisma.$queryRaw<Record<string, unknown>[]>`
-    WITH ${base(scope, days)}
+    WITH ${base(st, scope, days)}
     SELECT su.id, su.name, su.email, su.active, su.org_id, su.org_name, su.staff,
            (SELECT max(e.at) FROM linehaulstation.events e WHERE e.user_id = su.id) AS last_seen,
            coalesce(x.visits, 0) AS visits, coalesce(x.sign_ins, 0) AS sign_ins,
@@ -224,14 +227,14 @@ export function groupsOf(people: PersonUsage[]): GroupUsage[] {
 export type DayPoint = { day: string; actions: number; people: number; seconds: number }
 
 /** Every Chicago day in the window, including days with no activity. */
-export async function usageTimeseries(scope: Scope, days: number): Promise<DayPoint[]> {
+export async function usageTimeseries(st: StationConfig, scope: Scope, days: number): Promise<DayPoint[]> {
   const rows = await prisma.$queryRaw<Record<string, unknown>[]>`
-    WITH ${base(scope, days)},
+    WITH ${base(st, scope, days)},
     days AS (
-      SELECT generate_series(w.d0::timestamp, (now() AT TIME ZONE ${TIME_ZONE})::date::timestamp, interval '1 day')::date AS day FROM w
+      SELECT generate_series(w.d0::timestamp, (now() AT TIME ZONE ${st.timeZone})::date::timestamp, interval '1 day')::date AS day FROM w
     ),
     evd AS (
-      SELECT (at AT TIME ZONE ${TIME_ZONE})::date AS day, user_id FROM ev
+      SELECT (at AT TIME ZONE ${st.timeZone})::date AS day, user_id FROM ev
     )
     SELECT to_char(days.day, 'YYYY-MM-DD') AS day,
            (SELECT count(*) FROM evd WHERE evd.day = days.day) AS actions,
@@ -264,14 +267,6 @@ const NOTES_LABELS: Record<string, string> = {
   research: 'Has a research note',
   reviewer: 'Has reviewer notes',
   none: 'No notes',
-}
-const ARCH_LABELS: Record<string, string> = {
-  L: 'Metro',
-  S: 'Shuttle',
-  A: 'Day turn',
-  D: 'Sleeper',
-  C: 'Multi-day',
-  B: 'Far side',
 }
 const SORT_LABELS: Record<string, string> = {
   s: 'Score',
@@ -308,7 +303,7 @@ export const EVENT_LABELS: Record<string, string> = {
   theme_change: 'Changed theme',
 }
 
-export function filterLabel(filter: string, value: string): string {
+export function filterLabel(st: StationConfig, filter: string, value: string): string {
   const name = FILTER_LABELS[filter] ?? filter
   const v =
     filter === 'fStatus'
@@ -316,7 +311,7 @@ export function filterLabel(filter: string, value: string): string {
       : filter === 'fNotes'
         ? NOTES_LABELS[value]
         : filter === 'fArch'
-          ? ARCH_LABELS[value]
+          ? st.archLabels[value]
           : undefined
   return `${name}: ${value === 'All' ? 'All' : (v ?? value)}`
 }
@@ -326,9 +321,9 @@ export const sortLabel = (k: string, dir?: unknown) =>
 export const sectionLabel = (s: string) => SECTION_LABELS[s] ?? s
 
 /** Count events in scope and window, grouped by a fixed expression over `props`. */
-async function countBy(scope: Scope, days: number, event: string, key: Prisma.Sql, extra: Prisma.Sql, limit: number) {
+async function countBy(st: StationConfig, scope: Scope, days: number, event: string, key: Prisma.Sql, extra: Prisma.Sql, limit: number) {
   const rows = await prisma.$queryRaw<{ k1: string | null; k2: string | null; c: bigint }[]>`
-    WITH ${base(scope, days)}
+    WITH ${base(st, scope, days)}
     SELECT ${key}, count(*) AS c
     FROM ev WHERE ev.event = ${event} ${extra}
     GROUP BY 1, 2 ORDER BY c DESC, 1 LIMIT ${limit}`
@@ -336,8 +331,8 @@ async function countBy(scope: Scope, days: number, event: string, key: Prisma.Sq
 }
 
 /** Dot -> carrier name, from the stored dataset (never from what the browser sent). */
-export async function carrierNames(): Promise<Map<string, string>> {
-  const list = await carriers()
+export async function carrierNames(st: StationConfig): Promise<Map<string, string>> {
+  const list = await carriers(st.key)
   return new Map(list.map((c) => [String(c.dot), String(c.n)]))
 }
 
@@ -346,8 +341,9 @@ export function carrierLabel(names: Map<string, string>, dot: string, sentName?:
   return name ? `${name} (DOT ${dot})` : `DOT ${dot}`
 }
 
-export async function topCarriers(scope: Scope, days: number, names: Map<string, string>, limit = 10): Promise<Count[]> {
+export async function topCarriers(st: StationConfig, scope: Scope, days: number, names: Map<string, string>, limit = 10): Promise<Count[]> {
   const rows = await countBy(
+    st,
     scope,
     days,
     'carrier_open',
@@ -358,13 +354,14 @@ export async function topCarriers(scope: Scope, days: number, names: Map<string,
   return rows.map((r) => ({ label: carrierLabel(names, r.k1), value: r.c }))
 }
 
-export async function topSections(scope: Scope, days: number): Promise<Count[]> {
-  const rows = await countBy(scope, days, 'section_view', Prisma.sql`props->>'section' AS k1, NULL::text AS k2`, Prisma.empty, 10)
+export async function topSections(st: StationConfig, scope: Scope, days: number): Promise<Count[]> {
+  const rows = await countBy(st, scope, days, 'section_view', Prisma.sql`props->>'section' AS k1, NULL::text AS k2`, Prisma.empty, 10)
   return rows.map((r) => ({ label: sectionLabel(r.k1), value: r.c }))
 }
 
-export async function topFilters(scope: Scope, days: number): Promise<Count[]> {
+export async function topFilters(st: StationConfig, scope: Scope, days: number): Promise<Count[]> {
   const rows = await countBy(
+    st,
     scope,
     days,
     'filter_change',
@@ -372,11 +369,12 @@ export async function topFilters(scope: Scope, days: number): Promise<Count[]> {
     Prisma.sql`AND props->>'filter' IS DISTINCT FROM 'search'`,
     12,
   )
-  return rows.map((r) => ({ label: filterLabel(r.k1, r.k2), value: r.c }))
+  return rows.map((r) => ({ label: filterLabel(st, r.k1, r.k2), value: r.c }))
 }
 
-export async function topSearches(scope: Scope, days: number): Promise<Count[]> {
+export async function topSearches(st: StationConfig, scope: Scope, days: number): Promise<Count[]> {
   const rows = await countBy(
+    st,
     scope,
     days,
     'filter_change',
@@ -387,13 +385,13 @@ export async function topSearches(scope: Scope, days: number): Promise<Count[]> 
   return rows.map((r) => ({ label: `“${r.k1}”`, value: r.c }))
 }
 
-export async function topSorts(scope: Scope, days: number): Promise<Count[]> {
-  const rows = await countBy(scope, days, 'sort_change', Prisma.sql`props->>'key' AS k1, props->>'dir' AS k2`, Prisma.empty, 10)
+export async function topSorts(st: StationConfig, scope: Scope, days: number): Promise<Count[]> {
+  const rows = await countBy(st, scope, days, 'sort_change', Prisma.sql`props->>'key' AS k1, props->>'dir' AS k2`, Prisma.empty, 10)
   return rows.map((r) => ({ label: sortLabel(r.k1, r.k2), value: r.c }))
 }
 
-export async function topStatuses(scope: Scope, days: number): Promise<Count[]> {
-  const rows = await countBy(scope, days, 'status_changed', Prisma.sql`props->>'status' AS k1, NULL::text AS k2`, Prisma.empty, 10)
+export async function topStatuses(st: StationConfig, scope: Scope, days: number): Promise<Count[]> {
+  const rows = await countBy(st, scope, days, 'status_changed', Prisma.sql`props->>'status' AS k1, NULL::text AS k2`, Prisma.empty, 10)
   return rows.map((r) => ({ label: statusLabel(r.k1), value: r.c }))
 }
 
@@ -409,7 +407,7 @@ export type RecentEvent = {
   detail: string
 }
 
-export function describe(event: string, props: Record<string, unknown>, names: Map<string, string>): string {
+export function describe(st: StationConfig, event: string, props: Record<string, unknown>, names: Map<string, string>): string {
   const s = (k: string) => (typeof props[k] === 'string' ? (props[k] as string) : props[k] == null ? '' : String(props[k]))
   switch (event) {
     case 'carrier_open':
@@ -420,7 +418,7 @@ export function describe(event: string, props: Record<string, unknown>, names: M
     case 'status_changed':
       return s('dot') ? `${carrierLabel(names, s('dot'))} → ${statusLabel(s('status'))}` : statusLabel(s('status'))
     case 'filter_change':
-      return s('filter') === 'search' ? `Search “${s('value')}”` : filterLabel(s('filter'), s('value'))
+      return s('filter') === 'search' ? `Search “${s('value')}”` : filterLabel(st, s('filter'), s('value'))
     case 'sort_change':
       return sortLabel(s('key'), props.dir)
     case 'section_view':
@@ -436,9 +434,9 @@ export function describe(event: string, props: Record<string, unknown>, names: M
   }
 }
 
-export async function recentEvents(scope: Scope, days: number, names: Map<string, string>, limit = 50): Promise<RecentEvent[]> {
+export async function recentEvents(st: StationConfig, scope: Scope, days: number, names: Map<string, string>, limit = 50): Promise<RecentEvent[]> {
   const rows = await prisma.$queryRaw<Record<string, unknown>[]>`
-    WITH ${base(scope, days)}
+    WITH ${base(st, scope, days)}
     SELECT ev.at, ev.event, ev.props, su.id AS user_id, su.name, su.org_id, su.org_name, su.staff
     FROM ev JOIN su ON su.id = ev.user_id
     ORDER BY ev.at DESC LIMIT ${Math.max(1, Math.min(500, limit))}`
@@ -452,7 +450,7 @@ export async function recentEvents(scope: Scope, days: number, names: Map<string
       group: staff ? LANEWORK_GROUP : String(r.org_name),
       groupKey: staff ? 'lanework' : String(r.org_id),
       event,
-      detail: describe(event, (r.props as Record<string, unknown>) ?? {}, names),
+      detail: describe(st, event, (r.props as Record<string, unknown>) ?? {}, names),
     }
   })
 }
@@ -467,6 +465,7 @@ export type PersonInfo = {
   hasPassword: boolean
   orgId: string
   orgName: string
+  station: StationKey
   staff: boolean
   group: string
   groupKey: string
@@ -480,20 +479,21 @@ export async function personInfo(userId: string): Promise<PersonInfo | null> {
   if (!isUuid(userId)) return null
   const rows = await prisma.$queryRaw<Record<string, unknown>[]>`
     SELECT u.id, u.name, u.email, u.active, (u.password_hash IS NOT NULL) AS has_password,
-           u.created_at, o.id AS org_id, o.name AS org_name,
+           u.created_at, o.id AS org_id, o.name AS org_name, o.station,
            (SELECT max(at) FROM linehaulstation.events e WHERE e.user_id = u.id) AS last_seen,
            t.terms_version, t.privacy_version, t.accepted_at
     FROM linehaulstation.users u
     JOIN linehaulstation.orgs o ON o.id = u.org_id
     LEFT JOIN LATERAL (
       SELECT terms_version, privacy_version, accepted_at FROM linehaulstation.terms_acceptances
-      WHERE user_id = u.id ORDER BY accepted_at DESC LIMIT 1
+      WHERE user_id = u.id AND station = o.station ORDER BY accepted_at DESC LIMIT 1
     ) t ON true
     WHERE u.id = ${userId}::uuid`
   const r = rows[0]
   if (!r) return null
   const email = String(r.email)
   const staff = isStaffEmail(email)
+  const station: StationKey = isStationKey(r.station) ? r.station : 'linehaulstation'
   return {
     id: String(r.id),
     name: String(r.name),
@@ -502,12 +502,13 @@ export async function personInfo(userId: string): Promise<PersonInfo | null> {
     hasPassword: Boolean(r.has_password),
     orgId: String(r.org_id),
     orgName: String(r.org_name),
+    station,
     staff,
     group: staff ? LANEWORK_GROUP : String(r.org_name),
     groupKey: staff ? 'lanework' : String(r.org_id),
     createdAt: r.created_at as Date,
     lastSeen: (r.last_seen as Date | null) ?? null,
-    termsCurrent: isCurrent((r.terms_version as string | null) ?? null, (r.privacy_version as string | null) ?? null),
+    termsCurrent: isCurrent(station, (r.terms_version as string | null) ?? null, (r.privacy_version as string | null) ?? null),
     acceptedAt: (r.accepted_at as Date | null) ?? null,
   }
 }

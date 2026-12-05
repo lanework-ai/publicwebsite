@@ -118,13 +118,19 @@ try {
   }
   const contactRows = CONTACT_CASES.map((c) => `<tr><td>${c.label}</td><td><a href="./${c.file}">open</a></td></tr>`).join('\n')
 
+  // The station words in portal emails, as lib/linehaulstation/stations.ts sets them.
+  const WM = { name: 'Linehaul Station', shortlist: 'West Memphis carrier shortlist', tzLabel: 'Chicago' }
+  const SDH = { name: 'Secure Drop Hook', shortlist: 'Kingman carrier shortlist', tzLabel: 'Arizona' }
   const OTHER = [
     ['Gated download', 'gated-download.html', gatedDownloadHtml({ name: 'jordan reyes', contentTitle: 'Driver Retention Is a Data Problem', contentTypeLabel: 'white paper', downloadUrl: 'https://lanework.ai/api/gated-content/download?token=example', resourceUrl: 'https://lanework.ai/research/driver-retention-is-a-data-problem' })],
     ['Newsletter welcome', 'newsletter-welcome.html', welcomeHtml('preview@example.com')],
     ['Blog broadcast', 'blog-broadcast.html', blogBroadcastHtml({ title: 'One in Six Miles Earns $0', excerpt: 'Empty miles are the quiet tax on every carrier. We measured how many there are on the I-40 and I-55 corridors.', slug: 'one-in-six-miles-earns-zero', readTime: '6 min read', categories: ['Research'], recipientEmail: 'preview@example.com' })],
-    ['Linehaul Station invite', 'station-invite.html', renderStationInvite({ name: 'Jeff Example', orgName: 'Linehaul Station #1 - West Memphis', link: 'https://lanework.ai/linehaulstation/invite/EXAMPLE-TOKEN', expiresDays: 7 }).html],
-    ['Linehaul Station sign-in alert', 'station-signin-alert.html', renderStationSigninAlert({ name: 'Jeff Example', orgName: 'Linehaul Station #1 - West Memphis', email: 'jeff@example.com', when: 'Dec 9, 2026, 8:14 AM' }).html],
-    ['Linehaul Station daily digest', 'station-digest.html', renderStationDigest({ day: 'Tuesday, December 8, 2026', adminUrl: 'https://lanework.ai/admin/linehaulstation', people: [{ name: 'Jeff Example', orgName: 'Linehaul Station #1 - West Memphis', activeMinutes: 42, carriersOpened: 17, notesAdded: 5, statusChanges: 8, exports: 1 }] }).html],
+    ['Linehaul Station invite', 'station-invite.html', renderStationInvite({ station: WM, name: 'Jeff Example', orgName: 'Linehaul Station #1 - West Memphis', link: 'https://lanework.ai/linehaulstation/invite/EXAMPLE-TOKEN', expiresDays: 7 }).html],
+    ['Linehaul Station sign-in alert', 'station-signin-alert.html', renderStationSigninAlert({ station: WM, name: 'Jeff Example', orgName: 'Linehaul Station #1 - West Memphis', email: 'jeff@example.com', when: 'Dec 9, 2026, 8:14 AM' }).html],
+    ['Linehaul Station daily digest', 'station-digest.html', renderStationDigest({ station: WM, day: 'Tuesday, December 8, 2026', adminUrl: 'https://lanework.ai/admin/linehaulstation', people: [{ name: 'Jeff Example', orgName: 'Linehaul Station #1 - West Memphis', activeMinutes: 42, carriersOpened: 17, notesAdded: 5, statusChanges: 8, exports: 1 }] }).html],
+    ['Secure Drop Hook invite', 'sdh-invite.html', renderStationInvite({ station: SDH, name: 'Pat Example', orgName: 'Secure Drop Hook', link: 'https://lanework.ai/securedrophook/invite/EXAMPLE-TOKEN', expiresDays: 7 }).html],
+    ['Secure Drop Hook sign-in alert', 'sdh-signin-alert.html', renderStationSigninAlert({ station: SDH, name: 'Pat Example', orgName: 'Secure Drop Hook', email: 'pat@example.com', when: 'Dec 9, 2026, 7:14 AM' }).html],
+    ['Secure Drop Hook daily digest', 'sdh-digest.html', renderStationDigest({ station: SDH, day: 'Tuesday, December 8, 2026', adminUrl: 'https://lanework.ai/admin/linehaulstation?station=securedrophook', people: [{ name: 'Pat Example', orgName: 'Secure Drop Hook', activeMinutes: 18, carriersOpened: 9, notesAdded: 2, statusChanges: 4, exports: 0 }] }).html],
   ]
   for (const [, file, html] of OTHER) {
     writeFileSync(join(outDir, file), html, 'utf8')

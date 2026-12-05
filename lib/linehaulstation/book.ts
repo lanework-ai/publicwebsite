@@ -2,6 +2,7 @@ import 'server-only'
 import { prisma } from '@/lib/prisma'
 import type { Status } from './config'
 import { carriers } from './dataset'
+import type { StationConfig } from './stations'
 
 // The "book" is an organization's shared notes and statuses, in the exact shapes
 // the shortlist page already uses:
@@ -82,22 +83,21 @@ export async function getEntry(orgId: string, dot: string): Promise<Entry> {
   }
 }
 
-/** When the Lanework web check ran; research notes show as "November 2026". */
-const WEB_CHECK_DATE = new Date('2026-11-01T12:00:00Z')
-
 /**
- * Create an organization with its starting book, in one transaction:
+ * Create an organization at a station with its starting book, in one transaction:
  *  - a "Lanework web check" research note for each carrier with a `wn`
  *  - status not-fit for each carrier whose web check failed (`wc === "fail"`)
  * Every other carrier has no rows, which the page already reads as "Not reviewed".
  */
-export async function createSeededOrg(name: string): Promise<{ id: string; notes: number; notFit: number }> {
-  const rows = await carriers()
+export async function createSeededOrg(s: StationConfig, name: string): Promise<{ id: string; notes: number; notFit: number }> {
+  const rows = await carriers(s.key)
   if (!rows.length) throw new Error('Upload the carrier data before creating an organization.')
+  // When the Lanework web check ran; research notes show as "November 2026".
+  const WEB_CHECK_DATE = new Date(s.webCheckAt)
   const research = rows.filter((c) => typeof c.wn === 'string' && c.wn.trim())
   const failed = rows.filter((c) => c.wc === 'fail')
   return prisma.$transaction(async (tx) => {
-    const org = await tx.stationOrg.create({ data: { name } })
+    const org = await tx.stationOrg.create({ data: { name, station: s.key } })
     if (research.length) {
       await tx.stationNote.createMany({
         data: research.map((c) => ({

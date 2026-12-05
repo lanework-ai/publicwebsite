@@ -2,6 +2,7 @@
 
 import Script from 'next/script'
 import { usePathname } from 'next/navigation'
+import { isStationPath } from '@/lib/linehaulstation/paths'
 
 /**
  * Loads GA4, Meta Pixel, and LinkedIn Insight Tag if the corresponding env
@@ -21,7 +22,7 @@ export default function Pixels() {
   const liPartner = process.env.NEXT_PUBLIC_LINKEDIN_PARTNER_ID
 
   // Never on the admin backend, and never inside the private client portal.
-  if (pathname?.startsWith('/admin') || pathname?.startsWith('/linehaulstation')) return null
+  if (pathname?.startsWith('/admin') || isStationPath(pathname)) return null
 
   return (
     <>

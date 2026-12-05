@@ -1,18 +1,20 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { renderStationDigest, sendStationEmail, stationAlertRecipient, type DigestPerson } from '@/lib/labs-email'
+import { renderStationDigest, sendStationEmail, stationAlertRecipient, stationCopy, type DigestPerson } from '@/lib/labs-email'
 import { safeEqualString } from '@/lib/linehaulstation/crypto'
 import { publicOrigin } from '@/lib/linehaulstation/http'
-import { chicagoDate, chicagoDayBounds, previousDay } from '@/lib/linehaulstation/time'
+import { STATION_LIST, type StationConfig, type StationKey } from '@/lib/linehaulstation/stations'
+import { chicagoDate, dayBounds, previousDay } from '@/lib/linehaulstation/time'
 
 export const dynamic = 'force-dynamic'
 
 /**
- * Daily Linehaul Station digest plus housekeeping. Called by the existing daily
+ * Daily station portal digests plus housekeeping. Called by the existing daily
  * Netlify scheduled function (netlify/functions/drip-tick.mts, 14:00 UTC), so no
  * extra scheduled function is needed: that is 8 am Chicago in winter and 9 am in
- * summer. It reports the previous Chicago day, sends at most once per day
- * (digest_runs), and sends nothing when there was no client activity.
+ * summer (7 am in Arizona). It reports the previous day, runs at most once per day
+ * (digest_runs) for all stations together, and sends a station nothing when it
+ * had no client activity.
  */
 async function handle(req: NextRequest) {
   const secret = process.env.CRON_SECRET
@@ -37,7 +39,42 @@ async function handle(req: NextRequest) {
     INSERT INTO linehaulstation.digest_runs (day, sent) VALUES (${day}::date, false) ON CONFLICT (day) DO NOTHING`
   if (claimed === 0) return NextResponse.json({ ok: true, digest: 'already ran', day, cleaned })
 
-  const { start, end } = chicagoDayBounds(day)
+  // One email per station that had client activity, each covering that station's
+  // own calendar day (Chicago for West Memphis, Arizona for Kingman). At 14:00 UTC
+  // "yesterday" is the same date in both.
+  const pretty = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', {
+    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+  })
+  const to = stationAlertRecipient()
+  const results: { station: StationKey; digest: 'sent' | 'failed' | 'no activity'; people: number; error?: string }[] = []
+  for (const s of STATION_LIST) {
+    const people = await activeYesterday(s, day)
+    if (!people.length) {
+      results.push({ station: s.key, digest: 'no activity', people: 0 })
+      continue
+    }
+    const adminUrl = `${publicOrigin(req.headers)}/admin/linehaulstation${s.key === 'linehaulstation' ? '' : `?station=${s.key}`}`
+    const msg = renderStationDigest({ station: stationCopy(s), day: pretty, people, adminUrl })
+    const sent = to ? await sendStationEmail({ ...msg, to }) : { ok: false, error: 'no recipient (STATION_ALERT_EMAIL / ADMIN_EMAIL)' }
+    results.push({ station: s.key, digest: sent.ok ? 'sent' : 'failed', people: people.length, error: sent.ok ? undefined : sent.error })
+  }
+
+  const people = results.reduce((n, r) => n + r.people, 0)
+  const anyFailed = results.some((r) => r.digest === 'failed')
+  const digest = !people ? 'no activity' : anyFailed ? 'failed' : 'sent'
+  const summary = results
+    .map((r) => `${r.station}: ${r.digest === 'sent' ? `${r.people} active` : r.digest === 'failed' ? `failed: ${r.error}` : 'no activity'}`)
+    .join('; ')
+  await prisma.stationDigestRun.update({
+    where: { day: new Date(`${day}T00:00:00Z`) },
+    data: { sent: digest === 'sent', summary },
+  })
+  return NextResponse.json({ ok: !anyFailed, digest, day, people, stations: results, cleaned })
+}
+
+/** People at the station's organizations with any usage on `day` (the station's own calendar day). */
+async function activeYesterday(s: StationConfig, day: string): Promise<DigestPerson[]> {
+  const { start, end } = dayBounds(day, s.timeZone)
   const rows = await prisma.$queryRaw<
     { name: string; org_name: string; seconds: number | null; opened: bigint; notes: bigint; statuses: bigint; exports: bigint; events: bigint }[]
   >`
@@ -48,19 +85,13 @@ async function handle(req: NextRequest) {
            count(e.id) FILTER (WHERE e.event = 'export_csv') AS exports,
            count(e.id) AS events
     FROM linehaulstation.users u
-    JOIN linehaulstation.orgs o ON o.id = u.org_id
+    JOIN linehaulstation.orgs o ON o.id = u.org_id AND o.station = ${s.key}
     LEFT JOIN linehaulstation.daily_active da ON da.user_id = u.id AND da.day = ${day}::date
     LEFT JOIN linehaulstation.events e ON e.user_id = u.id AND e.at >= ${start} AND e.at < ${end}
     GROUP BY u.id, u.name, o.name, da.seconds
     HAVING count(e.id) > 0 OR coalesce(da.seconds, 0) > 0
     ORDER BY o.name, u.name`
-
-  if (!rows.length) {
-    await prisma.stationDigestRun.update({ where: { day: new Date(`${day}T00:00:00Z`) }, data: { summary: 'no activity' } })
-    return NextResponse.json({ ok: true, digest: 'no activity', day, cleaned })
-  }
-
-  const people: DigestPerson[] = rows.map((r) => ({
+  return rows.map((r) => ({
     name: r.name,
     orgName: r.org_name,
     activeMinutes: Math.round((r.seconds ?? 0) / 60),
@@ -69,17 +100,6 @@ async function handle(req: NextRequest) {
     statusChanges: Number(r.statuses),
     exports: Number(r.exports),
   }))
-  const to = stationAlertRecipient()
-  const pretty = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', {
-    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC',
-  })
-  const msg = renderStationDigest({ day: pretty, people, adminUrl: `${publicOrigin(req.headers)}/admin/linehaulstation` })
-  const sent = to ? await sendStationEmail({ ...msg, to }) : { ok: false, error: 'no recipient (STATION_ALERT_EMAIL / ADMIN_EMAIL)' }
-  await prisma.stationDigestRun.update({
-    where: { day: new Date(`${day}T00:00:00Z`) },
-    data: { sent: sent.ok, summary: sent.ok ? `${people.length} active` : `failed: ${sent.error}` },
-  })
-  return NextResponse.json({ ok: sent.ok, digest: sent.ok ? 'sent' : 'failed', day, people: people.length, cleaned })
 }
 
 export const GET = handle

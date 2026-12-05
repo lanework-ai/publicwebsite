@@ -4,10 +4,11 @@ import { prisma } from '@/lib/prisma'
 import { DataTable } from '@/components/Analytics/charts'
 import { getBook } from '@/lib/linehaulstation/book'
 import { carriers } from '@/lib/linehaulstation/dataset'
-import { formatChicago } from '@/lib/linehaulstation/time'
+import { STATIONS, isStationKey } from '@/lib/linehaulstation/stations'
+import { formatInZone } from '@/lib/linehaulstation/time'
 import { DeleteOrgForm } from '../../forms'
 
-export const metadata: Metadata = { title: 'Organization · Linehaul Station admin', robots: { index: false, follow: false } }
+export const metadata: Metadata = { title: 'Organization · Station admin', robots: { index: false, follow: false } }
 export const dynamic = 'force-dynamic'
 
 const STATUS: Record<string, string> = { none: 'Not reviewed', 'to-contact': 'To contact', contacted: 'Contacted', 'not-fit': 'Not a fit' }
@@ -18,8 +19,11 @@ export default async function OrgView({ params }: { params: Promise<{ id: string
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
   const org = await prisma.stationOrg.findUnique({ where: { id } })
   if (!org) notFound()
+  const s = STATIONS[isStationKey(org.station) ? org.station : 'linehaulstation']
+  const when = (d: Date | string | null | undefined) => formatInZone(d, s.timeZone)
+  const back = s.key === 'linehaulstation' ? '/admin/linehaulstation' : `/admin/linehaulstation?station=${s.key}`
 
-  const [book, rows] = await Promise.all([getBook(org.id), carriers()])
+  const [book, rows] = await Promise.all([getBook(org.id), carriers(s.key)])
   const name = new Map(rows.map((c) => [String(c.dot), String(c.n)]))
   const entries = Object.entries(book)
     .filter(([, e]) => e.status !== 'none' || e.notes.some((n) => n.kind === 'reviewer'))
@@ -32,7 +36,7 @@ export default async function OrgView({ params }: { params: Promise<{ id: string
     <div className="ll-root">
       <div className="ll-section" style={{ paddingTop: 40, paddingBottom: 64 }}>
         <p style={{ margin: '0 0 8px' }}>
-          <a href="/admin/linehaulstation">← Linehaul Station admin</a>
+          <a href={back}>← {s.name} admin</a>
         </p>
         <h1 style={{ fontSize: 'var(--text-h2)', fontWeight: 500, margin: '0 0 8px' }}>{org.name}</h1>
         <p style={{ fontSize: 14, color: 'var(--lw-muted)', margin: '0 0 24px' }}>
@@ -60,7 +64,7 @@ export default async function OrgView({ params }: { params: Promise<{ id: string
                   {STATUS[e.status] || e.status}
                   {e.statusBy ? (
                     <span style={{ display: 'block', color: 'var(--lw-dim)', fontSize: 13 }}>
-                      {e.statusBy}, {formatChicago(e.statusAt)}
+                      {e.statusBy}, {when(e.statusAt)}
                     </span>
                   ) : null}
                 </span>
@@ -71,7 +75,7 @@ export default async function OrgView({ params }: { params: Promise<{ id: string
                     <div key={n.id}>
                       <div style={{ whiteSpace: 'pre-wrap' }}>{n.text}</div>
                       <div style={{ color: 'var(--lw-dim)', fontSize: 13 }}>
-                        {n.by}, {n.kind === 'web' ? 'November 2026' : formatChicago(n.at)}
+                        {n.by}, {n.kind === 'web' ? 'November 2026' : when(n.at)}
                         {n.edited ? ` · edited${n.editedBy ? ` by ${n.editedBy}` : ''}` : ''}
                       </div>
                     </div>

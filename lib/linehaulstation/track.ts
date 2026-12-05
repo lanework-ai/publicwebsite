@@ -1,6 +1,7 @@
 import 'server-only'
 import { prisma } from '@/lib/prisma'
-import { chicagoDate } from './time'
+import type { StationConfig } from './stations'
+import { stationDate } from './time'
 
 // Usage is recorded in our own events table only (no PostHog on the portal): each
 // proxied PostHog event would be one more billed Netlify request.
@@ -52,7 +53,7 @@ export type Batch = { events?: unknown; activeSeconds?: unknown }
 const MAX_ACTIVE_PER_BATCH = 15 * 60
 const MAX_EVENTS_PER_BATCH = 200
 
-export async function recordBatch(user: { id: string; orgId: string }, batch: Batch): Promise<number> {
+export async function recordBatch(s: StationConfig, user: { id: string; orgId: string }, batch: Batch): Promise<number> {
   const list = Array.isArray(batch.events) ? batch.events.slice(0, MAX_EVENTS_PER_BATCH) : []
   const now = Date.now()
   const rows = list
@@ -66,7 +67,8 @@ export async function recordBatch(user: { id: string; orgId: string }, batch: Ba
     })
 
   const seconds = Math.max(0, Math.min(MAX_ACTIVE_PER_BATCH, Math.round(Number(batch.activeSeconds) || 0)))
-  const day = new Date(`${chicagoDate()}T00:00:00Z`)
+  // Active time is counted per calendar day in the station's own time zone.
+  const day = new Date(`${stationDate(s.timeZone)}T00:00:00Z`)
 
   await Promise.all([
     rows.length ? prisma.stationEvent.createMany({ data: rows }) : null,

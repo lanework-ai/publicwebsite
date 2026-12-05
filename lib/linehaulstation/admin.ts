@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { INVITE_DAYS } from './config'
 import { newToken, safeEqualString } from './crypto'
 import { isCurrent } from './legal'
+import type { StationKey } from './stations'
 
 /**
  * Admin Server Actions re-check the same Basic Auth that middleware.ts enforces on
@@ -71,8 +72,8 @@ type RawRow = {
   accepted_at: Date | null; invite_expires: Date | null
 }
 
-/** One row per person: the activity table on /admin/linehaulstation. */
-export async function activity(orgId?: string): Promise<ActivityRow[]> {
+/** One row per person at one station: the activity table on /admin/linehaulstation. */
+export async function activity(station: StationKey, orgId?: string): Promise<ActivityRow[]> {
   const rows = await prisma.$queryRaw<RawRow[]>`
     SELECT u.id, u.name, u.email, u.active, (u.password_hash IS NOT NULL) AS has_password,
            o.id AS org_id, o.name AS org_name,
@@ -81,7 +82,7 @@ export async function activity(orgId?: string): Promise<ActivityRow[]> {
            t.terms_version, t.privacy_version, t.accepted_at,
            inv.expires_at AS invite_expires
     FROM linehaulstation.users u
-    JOIN linehaulstation.orgs o ON o.id = u.org_id
+    JOIN linehaulstation.orgs o ON o.id = u.org_id AND o.station = ${station}
     LEFT JOIN LATERAL (
       SELECT max(at) AS last_seen,
              count(*) FILTER (WHERE event = 'login') AS logins,
@@ -94,7 +95,7 @@ export async function activity(orgId?: string): Promise<ActivityRow[]> {
     LEFT JOIN LATERAL (SELECT sum(seconds) AS seconds FROM linehaulstation.daily_active d WHERE d.user_id = u.id) da ON true
     LEFT JOIN LATERAL (
       SELECT terms_version, privacy_version, accepted_at FROM linehaulstation.terms_acceptances
-      WHERE user_id = u.id ORDER BY accepted_at DESC LIMIT 1
+      WHERE user_id = u.id AND station = ${station} ORDER BY accepted_at DESC LIMIT 1
     ) t ON true
     LEFT JOIN LATERAL (
       SELECT max(expires_at) AS expires_at FROM linehaulstation.invites i
@@ -120,7 +121,7 @@ export async function activity(orgId?: string): Promise<ActivityRow[]> {
     termsVersion: r.terms_version,
     privacyVersion: r.privacy_version,
     acceptedAt: r.accepted_at,
-    termsCurrent: isCurrent(r.terms_version, r.privacy_version),
+    termsCurrent: isCurrent(station, r.terms_version, r.privacy_version),
     inviteExpires: r.invite_expires,
   }))
 }
